@@ -21,12 +21,10 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/runtime-analysis/) on the site.
 
-Runtime truth for a Neovim project: what actually ran, not what the source says.
-An in-editor HTTP request runner, opt-in call counting for any Lua plugin, a
-live read of what is really in `package.loaded`, stall detection that finds
-what blocks the main loop — including during startup, where `--startuptime` and
-`:profile` both give up — and a startup profiler that runs `--startuptime`
-enough times for its numbers to survive being read.
+Shows what actually ran in a Neovim project: an HTTP request runner, opt-in call
+counting for Lua plugins, a live view of `package.loaded`, stall detection that
+finds what blocks the main loop (also during startup), and a startup profiler
+that repeats `--startuptime` for stable numbers.
 
 Every `:RA send` is recorded per project with its duration, body size and
 response shape (JSON type and key names with types), and `:RA traffic` reads
