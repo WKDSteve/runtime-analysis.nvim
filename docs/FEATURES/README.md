@@ -1,10 +1,8 @@
 # Features
 
-The through-line is one asymmetry. Static analysis can only see what is written
-in the text: a function bound as a callback value, or reached through dynamic
-dispatch, has no call site naming it — to a parser it does not exist, and the
-telemetry sees it run. Everything here exists to be the counter-check to a
-static analyzer, not a second one.
+Runtime data to check a static analyzer against. A function passed as a
+callback or reached through dynamic dispatch has no call site that names it, so
+a parser cannot see it; the telemetry records it when it runs.
 
 Four areas, one command surface: `:RA` runs something, `:RATelemetry` reports
 on what has already run.

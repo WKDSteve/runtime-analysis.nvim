@@ -3,10 +3,8 @@
 Every command here is documented on its own elsewhere
 ([`docs/commands.md`](commands.md), [`docs/BINDINGS.md`](BINDINGS.md),
 [`lua/runtime-analysis/telemetry/README.md`](../lua/runtime-analysis/telemetry/README.md)).
-This is the different question: once several pieces exist — a request
-runner, telemetry, the introspection commands — *how do they actually
-combine* into something worth reaching for regularly, not just once after
-install.
+This page shows how the request runner, the telemetry and the introspection
+commands are used together.
 
 ## Start from `:RA request`, not from a browser tab
 
