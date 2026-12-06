@@ -87,7 +87,7 @@ return function(H)
     usage.stop()
   end
 
-  -- A string-rhs keymap has no function to wrap. Documented as an honest
+  -- A string-rhs keymap has no function to wrap. Documented as an explicit
   -- limit in the module's own doc-comment — the only thing worth asserting
   -- here is that setting one is not an error.
   do

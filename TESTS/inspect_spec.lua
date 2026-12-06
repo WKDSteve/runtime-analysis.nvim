@@ -17,7 +17,7 @@ return function(H)
     ok(err and err:find("not loaded", 1, true) ~= nil, "inspect: the error says so plainly")
   end
 
-  -- Loaded, but not a table at all -- the honest "nothing to walk" case.
+  -- Loaded, but not a table at all -- the correct "nothing to walk" case.
   do
     package.loaded["__inspect_spec_fn_module"] = function() end
     local report, err = inspect.inspect("__inspect_spec_fn_module")
@@ -170,7 +170,7 @@ return function(H)
   -- __index as a table: a direct key also present on __index is reported
   -- as shadowing it. A key that exists only via __index (not directly on
   -- the table itself) is not walked at all -- `pairs()` never yields it,
-  -- honestly reflecting what `rawget`/direct iteration actually sees.
+  -- reflecting what `rawget`/direct iteration actually sees.
   do
     local base = { inherited = 1, overridden = "base value" }
     local mod = setmetatable({ overridden = "own value" }, { __index = base })

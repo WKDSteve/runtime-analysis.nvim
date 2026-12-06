@@ -246,7 +246,7 @@ local function telemetry()
 end
 
 ---@internal
----Namespaces with a live instance in THIS process, sorted — the honest
+---Namespaces with a live instance in THIS process, sorted — the correct
 ---completion list for a subcommand that acts on a running instance and
 ---warns when there is none (`start`/`stop`/`flush`/`reset`).
 ---@return string[]
@@ -605,7 +605,7 @@ function M.report_styles()
 end
 
 ---`:RATelemetry open [ns]` — render + hand the report to whatever
----`report_style` resolves to. Always forces a flush first: the honest-limits
+---`report_style` resolves to. Always forces a flush first: the limits
 ---note in the roadmap doc is explicit that the browser shows the *last*
 ---flush, and `open` is the one moment that promise should hold as tightly as
 ---possible.

@@ -1,6 +1,6 @@
 ---@module 'runtime-analysis.usage'
 --- Keymap and command usage — Which of your own
---- mappings and commands you actually press. The honest use case is
+--- mappings and commands you actually press. The correct use case is
 --- pruning: a config accumulates bindings for years, and nothing ever
 --- tells you which ones went cold.
 ---
@@ -28,7 +28,7 @@
 --- press, which would otherwise leak a fresh registry site on every
 --- keystroke.
 ---
---- **Honest limits:**
+--- **Limits:**
 --- - Only `vim.keymap.set` calls made *after* `M.start()` are ever seen —
 ---   same "only what runs after this starts" limit `telemetry.startup`
 ---   already states for `require`.

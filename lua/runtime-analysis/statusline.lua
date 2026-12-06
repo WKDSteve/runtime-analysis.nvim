@@ -20,12 +20,12 @@
 --- with `ui.nvim` a thin adapter over it; this closes the gap
 --- (cross-feature report, finding E).
 ---
---- **Honest limits.** "Today" means `Data.days[today]`: functions actually
+--- **Limits.** "Today" means `Data.days[today]`: functions actually
 --- called today. The error count and mean call time behind them are
 --- *lifetime* figures, because telemetry aggregates calls rather than
 --- timestamping each one. So a function that errored months ago and has
 --- not been called since will not turn this red — it has to be called
---- again today to count. That is the closest honest proxy for "right now"
+--- again today to count. That is the closest accurate proxy for "right now"
 --- this data supports, and it is deliberately not dressed up as more.
 
 local M = {}

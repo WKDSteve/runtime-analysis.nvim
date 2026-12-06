@@ -74,7 +74,7 @@ end
 ---`calls`/`errors`. Without §3.2 sampling the two are always equal (every
 ---call is fingerprinted); under sampling only a subset is, and dividing by
 ---the true call count would silently deflate every share — "62 % of the
----calls actually examined shared this value" stays an honest claim either
+---calls actually examined shared this value" stays an explicit claim either
 ---way, "6 % of all calls" would not (most of them were never looked at).
 ---@internal
 ---@param stats RA.Telemetry.ArgStats
@@ -261,7 +261,7 @@ function M.build(namespace, data, meta, opts)
         -- takes no arguments is a different decision entirely. The
         -- min-calls guard against small-sample noise uses the same
         -- fingerprinted total the share itself does, for the identical
-        -- sampling-honesty reason.
+        -- sampling-accuracy reason.
         local first = list[1]
         if
           first
@@ -283,7 +283,7 @@ function M.build(namespace, data, meta, opts)
         -- Share is of fingerprinted errors, not `errors` (the true error
         -- count) or `calls` — "62 % of errors were this one message" is
         -- the readable claim, and the fingerprint bucket's own total is
-        -- what keeps it honest under §3.2 sampling too, same reasoning as
+        -- what keeps it accurate under §3.2 sampling too, same reasoning as
         -- the argument-profile block above.
         local list, other, distinct =
           top_fingerprints(stats.error_fp, fingerprint_total(stats.error_fp))
@@ -294,7 +294,7 @@ function M.build(namespace, data, meta, opts)
         -- a caller site is a fingerprint exactly
         -- like an argument, just derived from `debug.getinfo` instead of
         -- the call's own arguments, so it reuses the identical bucket and
-        -- the identical sampling-honest share calculation.
+        -- the identical sampling-accurate share calculation.
         local list, other, distinct =
           top_fingerprints(stats.callers, fingerprint_total(stats.callers))
         entry.callers, entry.callers_other, entry.callers_distinct = list, other, distinct

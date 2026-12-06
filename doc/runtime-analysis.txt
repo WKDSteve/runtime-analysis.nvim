@@ -459,7 +459,7 @@ Request history ~
   the same way on the next write, and shown redacted before that. The
   password of a `https://user:password@host/` authority is replaced too.
 
-  Honest limit: only the listed key names (and a userinfo password) are
+  Limit: only the listed key names (and a userinfo password) are
   caught. A secret under an
   unlisted key, or inside the path, is still stored verbatim.
 
@@ -535,7 +535,7 @@ Wrapper provenance ~
   every instance goes through, so it genuinely knows every subscribing
   namespace by name); anyone else's wrapper (`lib.nvim.system.proc_trace`,
   any plugin that monkey-patches `vim.notify`) is **best-effort** — a
-  `debug.getinfo` source location, the only honest signal available with
+  `debug.getinfo` source location, the only accurate signal available with
   no registry to consult. It cannot say who installed a wrapper or when,
   only where the function currently there was actually defined.
 
@@ -556,7 +556,7 @@ Keymap and command usage ~
   command once it actually commits (an `<Esc>`-aborted line counts
   nothing).
 
-  Honest limits: only mappings set after `:RA usage start` are ever
+  Limits: only mappings set after `:RA usage start` are ever
   seen; a string-rhs mapping (`vim.keymap.set('n', 'x',
   ':SomeCommand<CR>')`) has no function to wrap; a buffer-local mapping
   sharing the same mode+lhs as a different mapping elsewhere is combined
@@ -667,7 +667,7 @@ It wraps the global `require`, times every cache miss (a `package.loaded`
 hit is not a load), and reports self-vs-total time per module and per
 module root, then stops itself at `UIEnter`. Only modules required after
 it starts are ever seen. See the telemetry README for the full set of
-honest limits, and for why this is an `init` hook rather than a line in
+limits, and for why this is an `init` hook rather than a line in
 your own init.lua.
 
 `:RATelemetry cost` combines `startup` with a live instance's own call
@@ -771,7 +771,7 @@ in the current process — as opposed to what the source *declares*.
 docmap.nvim's own `core/loaded_diff.lua` joins them against its IR
 for |:DocBrowse| `loaded` mode.
 
-The one honest limit that shapes all of it: this reads `package.loaded` in
+The one limit that shapes all of it: this reads `package.loaded` in
 the current process only. A tree analyzed from a process that never loaded
 it sees nothing, which must render as "not loaded here", never as
 "declared but dead".

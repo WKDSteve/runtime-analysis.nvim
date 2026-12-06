@@ -134,7 +134,7 @@ local function make_wrapper(site)
     -- stays exact regardless — it was already free — only args/timing/
     -- errors/depth/callers become an estimate from the sampled subset,
     -- which is exactly what makes them affordable on a hot surface in the
-    -- first place (README.md's own "Sampling" section states the honest
+    -- first place (README.md's own "Sampling" section states the correct
     -- limit this creates).
     if site.sample_rate then
       site.sample_tick = (site.sample_tick or 0) + 1
@@ -257,7 +257,7 @@ local function references(fn, target, depth, seen)
     -- walks a whole object graph. `next` is raw, so no metamethod runs.
     -- Known limit: a module table holding the wrapper only to restore it later
     -- (`P._orig = C.f`) counts as a reference too, so that replacement stays
-    -- uncounted (telemetry/README.md, "Honest limits").
+    -- uncounted (telemetry/README.md, "Limits").
     if type(value) == "table" and not seen[value] then
       seen[value] = depth
       for _, v in next, value do

@@ -23,7 +23,7 @@
 --- for exactly which functions qualify), which real modules its own calls
 --- live in. Reading the module root off each of those real paths and
 --- matching it against `startup`'s own per-root totals joins on the one
---- thing both features already track honestly: a real Lua module path, not
+--- thing both features already track: a real Lua module path, not
 --- a name that merely looks similar.
 
 local M = {}

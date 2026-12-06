@@ -2,7 +2,7 @@
 --
 -- Real module loads against real files on disk: a temp directory added to
 -- `package.path`, so `require` genuinely misses the cache, genuinely reads a
--- file, and genuinely nests — the only honest way to test that self time
+-- file, and genuinely nests — the only accurate way to test that self time
 -- excludes children, since a stubbed `require` would prove nothing about
 -- the wrapper's own stack discipline.
 

@@ -1,7 +1,7 @@
 -- TESTS/cost_vs_use_spec.lua — runtime-analysis.telemetry.cost_vs_use
 --
 -- Pure logic, no I/O: resolved_modules() + total_calls + a startup report
--- in, a joined entry (or an honest "unknown, and why") out. Fabricated
+-- in, a joined entry (or an explicit "unknown, and why") out. Fabricated
 -- inputs throughout — this module never talks to a live telemetry instance
 -- or `startup.lua` itself, by design (see the module doc-comment).
 

@@ -20,7 +20,7 @@
 ---   and keeps a stack while it does, so it reports self time with children
 ---   subtracted and a nesting depth to reconstruct the tree from — the
 ---   waterfall a flat log cannot be turned into. Its own doc-comment states
----   the honest limit: nothing already in `package.loaded` when it arms is
+---   the limit: nothing already in `package.loaded` when it arms is
 ---   ever seen. On a real config that is Neovim's whole runtime, lazy.nvim
 ---   itself, and every plugin loaded before this one.
 ---

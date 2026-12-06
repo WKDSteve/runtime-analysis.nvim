@@ -21,7 +21,7 @@
 --- wording for response bodies was "behind an explicit opt-in, if at all",
 --- and no opt-in for either is implemented here — a real gap this file
 --- does not pretend to close silently. The url field is stored verbatim
---- and is the one remaining honest limit, now narrowed: the *value* of a
+--- and is the one remaining limit, now narrowed: the *value* of a
 --- query (or fragment) parameter whose key is on `history_secret_keys`
 --- (`api_key`, `token`, ...) is replaced by `REDACTED` before saving -- never
 --- the query truncated, because `:RA history` reopening needs it. The limit

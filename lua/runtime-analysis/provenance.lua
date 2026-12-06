@@ -9,7 +9,7 @@
 --- any number of plugins that monkey-patch `vim.notify`, a real Neovim
 --- session accumulates wrappers, and "why is this function not the one in
 --- the source" is a genuinely hard question today. Two different answers,
---- and this module is honest about which one it can actually give:
+--- and this module is accurate about which one it can actually give:
 ---
 ---   - **This plugin's own telemetry wrapper: exact.** `telemetry.registry`
 ---     is the one shared wrap layer every instance goes through, so it
@@ -19,7 +19,7 @@
 ---     asking it is a fact rather than an inference. No shared convention
 ---     was needed for this — see below.
 ---   - **Anyone else's wrapper: inferred, not known.** There is no registry
----     for a third-party monkey-patch, so the only honest signal available
+---     for a third-party monkey-patch, so the only accurate signal available
 ---     is `debug.getinfo`'s own source location — WHERE the function
 ---     currently sitting there was actually defined. That cannot say WHO
 ---     installed it or WHEN, only that a reader can compare it against

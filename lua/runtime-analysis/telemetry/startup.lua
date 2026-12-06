@@ -63,7 +63,7 @@ local uv = vim.uv or vim.loop
 
 ---Wrap the global `require` and start timing every cache miss. Idempotent.
 ---
----Call this as early as possible — the honest limit stated plainly, since a
+---Call this as early as possible — the limit stated plainly, since a
 ---startup profiler that hides it is worse than useless: **only modules
 ---required *after* this runs are ever seen.** Everything already in
 ---`package.loaded` by then (this plugin included, and on a real config

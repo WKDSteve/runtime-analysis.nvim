@@ -7,7 +7,7 @@
 --- buffer contents and possibly tokens into `stdpath("cache")` — a profiler
 --- that does that is a security bug wearing a feature's name.
 ---
---- Rules (see lua/runtime-analysis/telemetry/README.md, "Argument profiling, done honestly"):
+--- Rules (see lua/runtime-analysis/telemetry/README.md, "Argument profiling, done"):
 ---   nil/boolean/number              -> the value itself
 ---   string                          -> "<string:len:digest>" (never the text)
 ---   table                           -> "<table:n=3>" (shape, not contents)

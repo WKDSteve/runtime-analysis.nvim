@@ -125,7 +125,7 @@ curl 'https://api.example.com/users' \
   end
 
   -- Round-trip: parse -> format -> parse again yields the same request —
-  -- the honest test that format's own output is itself valid curl syntax
+  -- the correct test that format's own output is itself valid curl syntax
   -- this module's own tokenizer can read back.
   do
     local original = assert(
@@ -182,7 +182,7 @@ curl 'https://api.example.com/users' \
   end
 
   -- format: a malformed multipart body (no boundary= in Content-Type)
-  -- degrades to --data-raw with the literal text -- an honest fallback,
+  -- degrades to --data-raw with the literal text -- an explicit fallback,
   -- not a dropped body.
   do
     local cmd = curl.format({

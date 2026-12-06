@@ -222,7 +222,7 @@
 ---One namespace's startup-cost-vs-call-count entry. `startup_ms`/
 ---`calls_per_ms` are `nil` — not `0` — when no real module path this
 ---namespace's own calls resolve to appears anywhere in the startup report;
----`reason` explains which of the two honest-limit cases that is.
+---`reason` explains which of the two limit cases that is.
 ---@class RA.Telemetry.CostVsUse.Entry
 ---@field namespace string
 ---@field total_calls integer

@@ -7,7 +7,7 @@
 --- first access, a key nothing in the source names because it was built
 --- from a loop.
 ---
---- **The one honest limit that shapes everything here.** This reads
+--- **The one limit that shapes everything here.** This reads
 --- `package.loaded` in *this* Neovim process — not "was `M.foo` ever
 --- declared anywhere", but "is it on the table right now, in the session
 --- asking". A tree analyzed from a process that never actually loaded it

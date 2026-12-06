@@ -32,7 +32,7 @@
 ---      answerable by comparing keys, no invocation needed. When
 ---      `__index` is a function, nothing is reported beyond its
 ---      presence: calling it would be a real side effect on the very
----      code being inspected, and "reporting is honest but less useful"
+---      code being inspected, and "reporting is accurate but less useful"
 ---      is exactly the trade-off this repository has taken every other
 ---      time this question came up (`docmap.core.loaded_diff` and
 ---      `endpoint_coverage.lua`'s own "record it, don't guess it" rule).
@@ -77,7 +77,7 @@ local function count_fields(t)
   return n
 end
 
----A short, honest literal for a scalar value — string/number/boolean
+---A short, accurate literal for a scalar value — string/number/boolean
 ---only. Never attempted for anything else (userdata, thread, a table,
 ---already handled separately elsewhere): guessing at a useful
 ---representation for those is exactly the kind of thing this module's

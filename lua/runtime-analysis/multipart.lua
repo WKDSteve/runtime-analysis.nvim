@@ -25,7 +25,7 @@
 ---     because it does *not* bake in the machine-specific absolute path
 ---     that resolved it here.
 ---
---- Line endings are the one honest gap: this only ever joins with `\n`,
+--- Line endings are the one accurate gap: this only ever joins with `\n`,
 --- matching the request buffer's own line ending, not RFC 2046's
 --- required CRLF. Every server encountered while building this accepts
 --- bare `\n` in practice — real multipart parsers are lenient about it —

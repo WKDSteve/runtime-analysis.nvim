@@ -115,7 +115,7 @@ local VALUE_FLAGS = {
   ["--data-binary"] = "data",
   ["--data-ascii"] = "data",
   -- Real curl URL-encodes this value; that step is not replicated here —
-  -- an honest, stated gap rather than a silent wrong answer, since a
+  -- an explicit, stated gap rather than a silent wrong answer, since a
   -- common `key=plain-value` case still comes out identical either way.
   ["--data-urlencode"] = "data",
   ["-u"] = "auth",
@@ -315,7 +315,7 @@ end
 ---reads the file itself when the command actually runs rather than
 ---inlining it now. A malformed multipart body (no `boundary=`) falls back
 ---to `--data-raw` with the literal, unresolved text — a degraded but
----honest export beats silently dropping the body.
+---accurate export beats silently dropping the body.
 ---@param request { method: string, url: string, headers: table<string, string>, body: string? }
 ---@return string
 function M.format(request)

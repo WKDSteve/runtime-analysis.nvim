@@ -30,7 +30,7 @@
 ---@class RA.Startup.Profile.Entry
 ---@field name string           The sourced script's path, or the event's text.
 ---@field kind RA.Startup.Profile.Kind
----@field median_ms number      The headline number: startup timing is skewed by outliers, so the middle run is the honest one.
+---@field median_ms number      The headline number: startup timing is skewed by outliers, so the middle run is the correct one.
 ---@field mean_ms number
 ---@field min_ms number
 ---@field max_ms number

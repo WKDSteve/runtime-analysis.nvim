@@ -86,7 +86,7 @@ function M.show(lines, opts)
   -- the part of the buffer that is actually structured data), the plain
   -- custom filetype otherwise. Applies to the *whole* buffer, including the
   -- status/header preamble above the body — those lines simply do not match
-  -- anything under `json` and render unhighlighted, a real but honest
+  -- anything under `json` and render unhighlighted, a real but accurate
   -- trade-off against splitting the preamble into a second buffer/window,
   -- which is real, separate work this plugin's simple "one persistent
   -- split" design does not currently pay for.

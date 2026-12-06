@@ -31,7 +31,7 @@
 --- fires on every Lua call in the process) was not an option. The same pattern
 --- `lib.nvim.system.proc_trace` already uses for `vim.fn.system`.
 ---
---- HONEST LIMITS (read before trusting a number)
+--- LIMITS (read before trusting a number)
 --- - Only calls that go THROUGH the wrapped table are seen. A consumer that
 ---   did `local trim = lib.strings.trim` before `start()` holds the raw
 ---   function and is invisible. Start as early as possible.
@@ -493,7 +493,7 @@ function M.new(opts)
   -- and only actually lands on disk once persisted.
   pending.info = cfg.info
 
-  --- Read once per flush, not per call — see HONEST LIMITS.
+  --- Read once per flush, not per call — see LIMITS.
   local today = store.today()
 
   -- -------------------------------------------------------------------------
@@ -776,7 +776,7 @@ function M.new(opts)
   ---for the side effect of counting it. Reading `package.loaded` instead costs
   ---nothing, triggers nothing, and cannot break a lazy-loading plugin.
   ---
-  ---The honest trade-off: coverage is "what is loaded at this moment". Call it
+  ---The correct trade-off: coverage is "what is loaded at this moment". Call it
   ---after the plugin has initialized (its `config()`, a `User LazyLoad`
   ---handler); a submodule first required an hour later is not included. Call
   ---it again to pick those up — re-registering an already-registered target is
@@ -1121,7 +1121,7 @@ function M.new(opts)
 
   ---Every wrapped key that resolves to a real Lua module path, alongside
   ---that path — the join a consumer (e.g. docmap.nvim matching a
-  ---telemetry key back to its static IR) can make honestly.
+  ---telemetry key back to its static IR) can make.
   ---
   ---Only `wrap_loaded()` targets resolve, plus any `wrap()` call given an
   ---explicit `opts.module_id`: their key is derived from (or asserted
@@ -1312,7 +1312,7 @@ end
 ---distinct from a well-formed empty table — a caller has to be able to tell
 ---"telemetry was never enabled here" from "enabled, and zero calls were
 ---recorded". Collapsing those two would render an unanalyzed tree as a
----graveyard instead of "no data" (see the module doc-comment's HONEST LIMITS).
+---graveyard instead of "no data" (see the module doc-comment's LIMITS).
 ---@param namespace string
 ---@param opts? Lib.Cache.Opts
 ---@return RA.Telemetry.Data|nil
@@ -1497,7 +1497,7 @@ end
 ---means argument profiling was on, etc.) rather than guessed at, and
 ---`wrapped` is read back from `Data.modules` (every function
 ---`wrap_loaded()` ever registered, whether or not it was called — the
----honest disk-only substitute for "how many functions are wrapped right
+---accurate disk-only substitute for "how many functions are wrapped right
 ---now"). `running` is always false — nothing here is live.
 ---@param namespace string
 ---@param data RA.Telemetry.Data
