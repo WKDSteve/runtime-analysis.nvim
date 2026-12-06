@@ -5,7 +5,7 @@ Opt-in call counting and usage statistics. Answers *"how often was
 when one argument dominates, says so and points at `lib.lua.memo`.
 
 Counts survive restarts (`lib.nvim.cache.disk`, namespaced per plugin), which is
-the whole point: the interesting question is asked days after collection
+what it is for: the interesting question is asked days after collection
 started.
 
 ```lua
@@ -348,7 +348,7 @@ dashboard, and `:RATelemetry setup|full nvim-config`.
 alone; the lazy.nvim guard covers `plugins` only. It works under any plugin
 manager, or none.
 
-**Wrapped at VimEnter by default, and that default is the whole point.**
+**Wrapped at VimEnter by default, and that default matters.**
 When `runtime-analysis.setup()` runs it is normally still *inside*
 `lazy.setup()` — before your config's later phases (options, autocmds, LSP,
 keymaps) have required anything. Since `wrap_loaded()` only ever sees what
@@ -898,7 +898,7 @@ This is module-level, not per-instance (`telemetry.setup`, not
 live instance at once, so there is one resolved answer to "how should `open`
 render", not one per instance.
 
-Honest limits:
+Limits:
 
 - **The browser shows the last flush, not this instant.** `open` forces one,
   so the initial render is current; after that it is as live as
@@ -1023,7 +1023,7 @@ assembled client-side.
 
 ## Use from another plugin
 
-A first-class use case, not an afterthought — `lib.nvim.docmap` set the
+A core use case, not an afterthought — `lib.nvim.docmap` set the
 precedent (see `lib.strategies.telemetry_wrap` for how lib.nvim itself
 consumes this module from outside): every layout assumption below is an
 option, not a lib.nvim-specific requirement.
@@ -1058,7 +1058,7 @@ Four things make this work:
   would later reinstall as "the original" — instrumentation permanently on with
   nothing to notice it. Restore happens when the last subscriber detaches.
 
-## Argument profiling, done honestly
+## Argument profiling
 
 What is stored is a **fingerprint**, never the arguments:
 
@@ -1074,7 +1074,7 @@ possibly tokens into `stdpath("cache")`. A profiler that quietly does that is a
 security bug, not a feature.
 
 **Cardinality is bounded.** The top `max_arg_values` (32) distinct fingerprints
-are kept per function, plus an "other" bucket with a count and an honest
+are kept per function, plus an "other" bucket with a count and an exact
 `distinct` total. A function called with 10 000 distinct paths costs 33 entries,
 not 10 000 — otherwise the memory profile is a function of user data, which is
 the most likely way this module becomes the performance problem it was built to
@@ -1199,7 +1199,7 @@ Nix-managed read-only file). A spec-level `init` has none of that: it lives
 in the same block that declares the plugin, so removing the plugin removes
 it, and there is nothing left to error or to clean up.
 
-**Honest limits, all of them:**
+**Limits, all of them:**
 
 - **Only modules required *after* `autostart()` runs are ever seen.**
   Anything already in `package.loaded` by then is invisible, not free.
@@ -1246,11 +1246,11 @@ nothing.
 The actual join needs no guessing: `inst.resolved_modules()` already knows,
 for every function that resolves to a real module path
 (`wrap_loaded()`/explicit `module_id` only — a plain `wrap(tbl, "label")`
-does not resolve, by the identical honest-limits rule that function's own
+does not resolve, by the identical limits rule that function's own
 doc-comment already states), which real modules a namespace's own calls
 live in. Reading the module root off those real paths and matching it
 against startup's own per-root totals joins on the one thing both features
-already track honestly — a real Lua module path, never a name that merely
+already track exactly — a real Lua module path, never a name that merely
 looks similar.
 
 **`startup_ms` is `nil`, never `0`, whenever cost genuinely cannot be
@@ -1378,7 +1378,7 @@ since that is the actual point of asking). A changed entry's percentage is
 relative to its own previous count; a newly-hot or gone-cold entry gets no
 percentage at all, since dividing by zero previous calls is not one.
 
-**Honest limit, surfaced rather than silently wrong.** The previous window
+**Limit, surfaced rather than silently wrong.** The previous window
 is exactly as complete as `retention_days` allows — comparing two 7-day
 windows needs 14 days of history, comparing two 20-day windows needs 40.
 When `2 × days` exceeds `retention_days` (30 by default), older buckets in
@@ -1429,7 +1429,7 @@ stop with :RATelemetry stop.
   counted by default (documented, not accidental); `{ outermost_only = true }`
   collapses a recursive chain to one count, at the cost of a `pcall` per call.
 
-## Honest limits
+## Limits
 
 - Only calls that go **through the wrapped table** are seen. A consumer that did
   `local trim = lib.strings.trim` before `start()` holds the raw function and is
