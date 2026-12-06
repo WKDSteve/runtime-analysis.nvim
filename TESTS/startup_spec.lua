@@ -97,7 +97,7 @@ return function(H)
     )
     ok(
       p.self_ms < p.total_ms,
-      "startup: the parent's self time excludes the leaf it required — the whole point"
+      "startup: the parent's self time excludes the leaf it required — the point"
     )
     eq(l.depth > p.depth, true, "startup: the leaf's recorded depth is below the parent's")
   end

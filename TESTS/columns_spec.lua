@@ -52,7 +52,7 @@ return function(H)
   -- `elide("你好世界你好世界", 10)` (16 cells) returned the *entire*
   -- 8-character string plus an ellipsis (17 cells), because 8 characters is
   -- fewer than `width - 1` (9) even though it is far more than `width` (10)
-  -- display cells. The whole point of this module — never let a row's tail
+  -- display cells. The point of this module — never let a row's tail
   -- drift out of column alignment — failed on exactly the input class its
   -- own header names (CJK/multi-byte paths, namespaces, fingerprints).
   do

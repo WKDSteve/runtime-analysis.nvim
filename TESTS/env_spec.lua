@@ -124,7 +124,7 @@ return function(H)
   end
 
   -- resolve: substitutes into url, header values and body; leaves the
-  -- original `request` table itself completely untouched (the whole point
+  -- original `request` table itself completely untouched (the point
   -- — history/the "sending ..." placeholder must still see the literal
   -- `{{token}}`, per the roadmap entry's own stated trap).
   do

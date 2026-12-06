@@ -2660,7 +2660,7 @@ return function(H)
 
   -- -------------------------------------------------------------------------
   -- store.namespaces / telemetry.export_all — every namespace ON DISK, not
-  -- just this process's live `instances`. The whole point: a namespace with
+  -- just this process's live `instances`. The point: a namespace with
   -- no live instance at all (a different plugin's cache file, or this one
   -- from an earlier session) must still be found and exported.
   -- -------------------------------------------------------------------------

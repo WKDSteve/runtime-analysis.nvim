@@ -30,7 +30,7 @@ local M = {}
 ---@field row_key_at? fun(line: string): string|nil How the key under the cursor is read off a line. Required for `on_drilldown` to do anything.
 ---@field on_open_html? fun(): nil Write and open this same report's HTML rendering in the system browser (`gO`).
 ---@field on_lines? fun(bufnr: integer, lines: string[]): nil Runs after every set of lines is installed (the initial ones and every refresh), for a view that highlights its own heading/summary rows.
----@field table_view? boolean Turns off wrapping and turns on `cursorline`: a wrapped row in an aligned table destroys the alignment that is the whole point of it, and a row-addressed view needs to show which row is current.
+---@field table_view? boolean Turns off wrapping and turns on `cursorline`: a wrapped row in an aligned table destroys the alignment that is the point of it, and a row-addressed view needs to show which row is current.
 ---@field keys? RA.UI.Float.Key[] Extra bindings, wired after the built-in ones and listed in the same legend and cheatsheet.
 ---@field desc_prefix? string Prefix for the keymap descriptions and the fallback notification. Default `"runtime-analysis"`.
 

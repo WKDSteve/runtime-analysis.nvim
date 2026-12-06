@@ -1,6 +1,6 @@
 -- TESTS/inspect_spec.lua — runtime-analysis.inspect (`:RA inspect <module>`)
 --
--- Real `package.loaded` fixtures, not stubs: the whole point of this module
+-- Real `package.loaded` fixtures, not stubs: the point of this module
 -- is walking what is *actually* on a live table right now, so a fake
 -- `package.loaded` entry is exactly the right level of realism -- it is
 -- real from `inspect.lua`'s own point of view, which never distinguishes

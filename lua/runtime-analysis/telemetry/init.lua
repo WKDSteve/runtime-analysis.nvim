@@ -5,7 +5,7 @@
 --- Answers "how often was `lib.strings.trim` called in the last 7 days, and
 --- with what?" without leaving a permanent cost behind when the answer is not
 --- wanted. Counts survive restarts (`lib.nvim.cache.disk`, namespaced), so the
---- data is readable a week later, which is the whole point.
+--- data is readable a week later, which is the point.
 ---
 ---   local telemetry = require("runtime-analysis.telemetry")
 ---   local t = telemetry.new({ namespace = "lib.nvim" })
