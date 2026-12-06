@@ -228,7 +228,7 @@ rather than resolved to this machine's own absolute path — a shared
 command is portable precisely because it does not bake that in. A
 malformed multipart body (`Content-Type` with no `boundary=`) falls back
 to `--data-raw` with the literal, unresolved text on export — degraded,
-but an honest export beats a silently dropped body.
+but a marked export beats a silently dropped body.
 
 **The one stated limit:** line endings. Both directions only ever join
 with `\n`, the request buffer's own line ending, not RFC 2046's required
@@ -340,7 +340,7 @@ value made only of `{{var}}` templates is stored as is. Entries saved earlier ar
 cleaned the same way on the next write, and shown redacted before that.
 The password of a `https://user:password@host/` authority is replaced too.
 
-**Honest limit, not silently worked around:** only the listed key names (and a
+**Limit, not silently worked around:** only the listed key names (and a
 userinfo password) are caught. A secret under an unlisted key, or inside the
 path, is still stored verbatim.
 
@@ -602,7 +602,7 @@ appear; typing its path out by hand still works, because `inspect` does call
   and the line names how to undo it.
 - **Anyone else's wrapper — any of the many plugins that monkey-patch
   `vim.notify` — best-effort.** There is no registry for a third-party wrap,
-  so the only honest signal is `debug.getinfo`'s own source location:
+  so the only reliable signal is `debug.getinfo`'s own source location:
   *where* the function currently resolving there was actually defined, not
   *who* put it there or *when*. The caveat is printed **only** in this case,
   because a report that both names a wrapper and then says nothing is known
@@ -748,7 +748,7 @@ instance underneath, the same `wrap_fn` mechanism the cost-vs-use report
 ([`FEATURE_LOG.md`](FEATURE_LOG.md) §7.2) already reads for code, pointed at
 editor input instead.
 
-**Honest limits, not silently dropped cases.** Only mappings set *after*
+**Limits, not silently dropped cases.** Only mappings set *after*
 `:RA usage start` are ever seen. A string-rhs mapping
 (`vim.keymap.set('n', 'x', ':SomeCommand<CR>')`) has no function to wrap —
 if the command it runs goes through `:`, the `CmdlineLeave` hook may still

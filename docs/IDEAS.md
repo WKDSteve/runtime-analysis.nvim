@@ -79,8 +79,8 @@ Four repositories, one sentence of job each
 | Repository | Owns | Cannot see |
 |---|---|---|
 | **lib.nvim** | shared primitives: `net.curl`, `cache.disk`, `git`, `ui.kit`, `usercmd`, `progress`, `notify`, `autocmd`, `fs`, `token`, `store` | anything about a *specific* plugin's semantics |
-| **docmap.nvim** | static truth — what exists, what is documented, how it connects; 14 drift checks; `:DocMap`, `:DocBrowse`, the committed HTML artifact | whether any of it ever ran |
-| **runtime-analysis.nvim** | runtime truth — what actually ran (telemetry), what an endpoint actually returns (the request runner) | what the source *declares* but never loaded |
+| **docmap.nvim** | static analysis — what exists, what is documented, how it connects; 14 drift checks; `:DocMap`, `:DocBrowse`, the committed HTML artifact | whether any of it ever ran |
+| **runtime-analysis.nvim** | runtime data — what actually ran (telemetry), what an endpoint actually returns (the request runner) | what the source *declares* but never loaded |
 | **mdview.nvim** | presentation — Markdown to a browser, sanitized, over a token-gated loopback relay | what the Markdown means |
 
 Three of the four seams already carry traffic:
@@ -109,7 +109,7 @@ each one would answer differently with runtime evidence attached.
 ### 1.1 Churn × call count — **built 2026-08-20**, `docmap.nvim` `103ceb7`
 
 `core/churn.lua` ranks modules by **change frequency × complexity**, Tornhill's
-signal, and its own header states the weakness honestly: it is a scalarization,
+signal, and its own header states the weakness: it is a scalarization,
 so a large value on one axis outranks a moderate value on both. Telemetry
 supplies the third axis nothing static can: **is anyone actually running it.**
 
@@ -120,7 +120,7 @@ is the single most valuable thing this crossing produces, and it needs no new
 collection on either side — churn already ships, counts already persist,
 `Data.modules` already maps a telemetry key back to a real module path.
 
-**The honest limit up front:** telemetry only sees *your* usage. A module cold
+**The limit up front:** telemetry only sees *your* usage. A module cold
 on this machine may be the hot path for every other user of the plugin. The
 render has to say "not called in **your** sessions", never "unused".
 
@@ -344,7 +344,7 @@ somebody can turn on and one their security review turns off.
 - **The error taxonomy.** Status classes, plus which errors were transient
   (a later attempt succeeded) and which were terminal. Those are different
   problems and today they look alike.
-- **Content-type honesty.** Declared versus actual, on both sides. Cheap to
+- **Content-type accuracy.** Declared versus actual, on both sides. Cheap to
   record and surprisingly often wrong.
 
 #### The Quicks that fall out of it
@@ -423,7 +423,7 @@ The smallest possible item in this section, listed because it is nearly free
 and would be felt daily: docmap.nvim's annotation popup already renders
 params, returns, prose and a bounded snippet per function. One more line —
 `called 4 812× (7d)` when a namespace has data, absent entirely when it does
-not — puts runtime truth exactly where a reader is already looking, with no new
+not — puts runtime data exactly where a reader is already looking, with no new
 mode, no new panel and no new key binding.
 
 The popup is in-editor, so `ECOSYSTEM.md` §7's artifact constraint does not
@@ -435,7 +435,7 @@ apply. This is surface 1 in that document's own ranking, at its cheapest.
 
 docmap.nvim costs out language backends beyond Lua (JS/TS shipped 2026-08-03; C/Python/Rust/Go planned).
 The question this section answers: if that side gains a language, can this
-plugin's telemetry follow it? The honest answer splits the plugin in two,
+plugin's telemetry follow it? The answer splits the plugin in two,
 and only one half survives the question.
 
 **The request runner (`curl`/`graphql`/`multipart`/`parse`/`runner`/
@@ -499,7 +499,7 @@ module paths today. Worth a real profile from a real project checked
 against a real docmap.nvim scan before committing to any of the
 four importers above, not assumed to just line up.
 
-**And it is honestly a different product, not a smaller version of this
+**And it is a different product, not a smaller version of this
 one.** No live "still counting" statusline, no in-editor start/stop — the
 target process runs external to Neovim, under a profiler, and the result
 gets imported after the fact. The value (`static × runtime` still joins,
@@ -580,7 +580,7 @@ a request *builder* in the browser is §3.2's problem and much more expensive.
 ### 2.4 mdview's relay as the token-gated server, if a browser tier ever happens
 
 `ECOSYSTEM.md` §6 and §9 both land here already: if a browser-side request
-runner is ever built, the honest options are docmap.nvim's
+runner is ever built, the options are docmap.nvim's
 self-contained page or **mdview's relay** — a Go binary that already serves a
 web client behind a per-session token with Origin checks, i.e. the exact
 security posture `serve.lua` would have to grow from scratch. Recorded here so
@@ -639,7 +639,7 @@ competing with docmap.nvim's or mdview's own.
 
 `ECOSYSTEM.md` §7 surface 2, unchanged and still correct: a Runtime tab always
 present in the artifact (so the page stays byte-identical) that populates from
-an endpoint when served, and shows an honest empty state under `file://`.
+an endpoint when served, and shows an explicit empty state under `file://`.
 Requires the serve tier on docmap.nvim's side and a read endpoint over
 telemetry data on this side. Explicitly later than the in-editor mode — the
 in-editor version has to prove the join is worth looking at often before the
@@ -802,7 +802,7 @@ when a second consumer exists, not when it might.**
 
 ## 5. The rest of the ecosystem
 
-Named for completeness, ranked honestly low.
+Named for completeness, ranked low.
 
 - **markdown.nvim** — mdview's documented companion: because it transforms
   buffer *text*, its output shows up in any preview for free. Nothing for this
@@ -853,7 +853,7 @@ expensive directions, and none of the five touches any of them.
 | **Runtime data in the committed artifact** | Breaks the byte-comparison gate at generation time; personal, high-churn usage data at commit time. §1.5 has the full rule, `ECOSYSTEM.md` §7 has the argument | Never |
 | **A third browser pipeline** | Two already exist and neither is finished being used. §3.1 is the decision to make first | A decision from §3.1 says so explicitly |
 | **Runtime evidence upgrading a check's severity** | A warning that appears on one developer's machine and not another's is worse than no warning (§1.5) | Never |
-| **Sharing telemetry across machines to fix "cold on this machine ≠ unused"** | The correct fix is honest wording in the render, not an aggregation service. The "telemetry that leaves the machine" row already answers this and this document does not reopen it | Never |
+| **Sharing telemetry across machines to fix "cold on this machine ≠ unused"** | The correct fix is accurate wording in the render, not an aggregation service. The "telemetry that leaves the machine" row already answers this and this document does not reopen it | Never |
 
 ---
 

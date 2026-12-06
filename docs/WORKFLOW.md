@@ -76,7 +76,7 @@ nothing, literally** — instrumentation is installed, not compiled in, so
 "just leave it running" is a real option for a plugin you maintain, not
 only a debugging session.
 
-The one honest limit worth internalizing before reading any report this
+The one limit worth internalizing before reading any report this
 produces: only calls that go *through* the wrapped table are seen. A
 consumer that captured a bare function reference before `start()` ran
 holds the original, invisible function — this is why `wrap_loaded`/`auto()`
@@ -338,7 +338,7 @@ the wrap happens. `runtime-analysis.setup()` normally runs inside
 there. So `extra` targets are wrapped at **VimEnter** by default, after
 your config has finished loading. If you have moved instrumentation to a
 deliberately late phase of your own, `wrap_at = "manual"` plus an explicit
-`:RATelemetry setup nvim-config` from that phase is the honest version;
+`:RATelemetry setup nvim-config` from that phase is the correct version;
 `wrap_at = "setup"` is right only for something already fully loaded.
 
 **A config's blind spot is bigger than a plugin's**, for a structural

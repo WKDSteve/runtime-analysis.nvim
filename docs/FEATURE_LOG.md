@@ -144,7 +144,7 @@ forced to `+cquit` came back as `runs=2 failed=0`, with a startup nobody ever
 had sitting in the headline number while the report claimed a clean sweep.
 That is the one failure mode a profiler must not have. Checked before fixing
 that a healthy start really does exit 0 — including one whose config raises,
-which finishes starting and must still count — so the fix cannot mark honest
+which finishes starting and must still count — so the fix cannot mark healthy
 runs as failures.
 
 **Two profiles could run at once, which is the thing the module forbids
@@ -643,7 +643,7 @@ Lua strings are immutable, interned value types with no per-occurrence
 identity to attach a counter to — "how was this string initialized and
 used" is a static-analysis question, docmap.nvim's job by this
 whole ecosystem's own stated thesis, and the part of it runtime instrumentation
-*can* honestly answer ("which argument values does this function actually
+*can* reliably answer ("which argument values does this function actually
 see") already exists as argument fingerprinting.
 
 **The table half shipped, after one real design revision worth recording.**
@@ -864,7 +864,7 @@ one level deep and returns its string-keyed, function-valued fields;
 `__index` traversal, none of the three open design questions §5.1's
 `:RA inspect` had to answer — this module answers a much
 narrower question (*is this field a function, right now, on this table*)
-that needs none of them. The one honest limit that shapes everything
+that needs none of them. The one limit that shapes everything
 built on top of it: `package.loaded` reflects *this* Neovim process, so
 the module is only meaningful when analyzing the very session doing the
 analysis — the identical caveat the telemetry join (§6.1) and endpoint
@@ -1120,7 +1120,7 @@ own unrecognized-flag handling already take elsewhere in this plugin.
 long-standing doc-comment on why); the only thing missing was a read-only
 way to ask it. New: `registry.M.info(container, field)`, sitting right
 beside the existing `is_wrapped` it was modeled after, returning which
-namespace(s) — by name, sorted — currently subscribe, or an empty, honest
+namespace(s) — by name, sorted — currently subscribe, or an empty
 `{ wrapped = false }` when the field has been reassigned since (checked the
 identical way `is_wrapped`/`detach` already do: `container[field] ==
 site.wrapper`, not merely "does a site exist").
@@ -1128,7 +1128,7 @@ site.wrapper`, not merely "does a site exist").
 **The best-effort half is `debug.getinfo(value, "S")`, reported as data,
 not as certainty.** Where a currently-installed function was actually
 *defined* (`short_src`/`linedefined`, or "defined in C" for `what == "C"`)
-is the one honest signal available with no registry to consult — it cannot
+is the one reliable signal available with no registry to consult — it cannot
 say *who* installed a wrapper or *when*, only give a reader something real
 to compare against where they expected the function to live. `M.lines`
 appends the caveat explicitly whenever `telemetry.wrapped` is false, rather
@@ -1189,7 +1189,7 @@ resolution strategy, not only the global-table one.
 Which of your own mappings and commands you actually press — a different
 *product* from everything else in this plugin, per the roadmap section's
 own framing: instrumenting the editor rather than instrumenting code. The
-honest use case is pruning: a config accumulates bindings for years and
+real use case is pruning: a config accumulates bindings for years and
 nothing ever tells you which ones went cold.
 
 **The caveat the roadmap entry itself led with, taken at face value.** This
@@ -1212,7 +1212,7 @@ through the same instance instead, wrapping a trivial no-op exactly once
 per distinct command name and re-invoking it on every subsequent press —
 never a fresh registry site per keystroke.
 
-**Honest limits, stated up front rather than discovered later.** Only
+**Limits, stated up front.** Only
 `vim.keymap.set` calls made *after* `M.start()` are ever seen, the same
 "only what runs after this starts" limit `telemetry.startup` already
 states for `require`. Only function-callback keymaps are tracked — a
@@ -1265,7 +1265,7 @@ worse than reporting nothing at all. The actual join needs no guessing —
 real module path (`wrap_loaded()`/explicit `module_id` only) to that real
 path, so reading the module root off each of those and matching it
 against `startup.lua`'s own per-root totals joins on the one thing both
-features already track honestly.
+features already track exactly.
 
 New module,
 [`lua/runtime-analysis/telemetry/cost_vs_use.lua`](../lua/runtime-analysis/telemetry/cost_vs_use.lua):
@@ -1381,8 +1381,7 @@ New command: `:RATelemetry startup [top]`. Namespace-free, unlike every
 other subcommand — there is no namespace here to take, so the second
 positional slot is a `top` count instead.
 
-Honest limits, all stated in `telemetry/README.md` rather than discovered
-later: only modules required *after* `autostart()` are ever seen (anything
+Limits, all stated in `telemetry/README.md`: only modules required *after* `autostart()` are ever seen (anything
 already in `package.loaded` is invisible, not free — hence "the very first
 line"); only the *global* `require` is wrapped, so code holding a local
 reference to it, or going through `loadfile`/`package.loaded` directly,
@@ -1402,8 +1401,8 @@ The complement to §3.1 (call trees, still gated on measuring
 `debug.getinfo`'s cost — untouched by this entry): instead of recording
 every call in full detail, record every Nth. The roadmap entry's own
 prediction was almost right — "mechanically straightforward" undersold one
-real subtlety, caught before it shipped rather than after: the honest-
-limits wording it also demanded turned out to require an actual code fix,
+real subtlety, caught before it shipped rather than after: the limits
+wording it also demanded turned out to require an actual code fix,
 not just a caveat in prose.
 
 `sample = N` (`WrapOpts`, structural like `outermost_only` — set at
@@ -1470,7 +1469,7 @@ its own previous count, which is exactly why a newly-hot/cold entry gets
 no `delta_pct` at all — dividing by a previous count of zero is not a
 percentage.
 
-**One honest limit, surfaced rather than silently wrong:** the "previous"
+**One limit, surfaced rather than silently wrong:** the "previous"
 window can only be as complete as retention allows. `inst.compare`'s own
 `days` window pairs with the *previous* `days` window immediately before
 it — a comparison spanning `2 × days` days total — and if that exceeds
@@ -1523,8 +1522,7 @@ entry's own "reuses" framing, not an incidental cleanup. `store.lua`'s
 different kinds of fingerprint bucket) merges `error_fp` across
 flush/reload the identical way `args` already does.
 
-**Cost, stated plainly since this module's whole premise depends on being
-honest about it:** zero on the success path — the fingerprint is computed
+**Cost, stated plainly since this module's whole premise depends on it:** zero on the success path — the fingerprint is computed
 only inside the branch that already pays for `pcall` on an actual raise,
 never on a normal return. The counting-only hot path (`0.014 µs`,
 `telemetry/README.md`'s own measured number) is untouched; nothing here
@@ -1548,7 +1546,7 @@ error messages fingerprinted with shares computed against `errors` (not
 `calls`); the strict `errors`-opt-in boundary (a function not opted in
 records neither a count nor a fingerprint, mirroring `profile_args`'s own
 posture); bounded cardinality (50 distinct error messages, capped at
-`max_arg_values`, `other`/`distinct` both honest); and a flush + reload +
+`max_arg_values`, `other`/`distinct` both exact); and a flush + reload +
 second-instance merge round-trip proving `error_fp` counts accumulate
 across sessions the same way `args`/`calls` already do, not overwritten.
 
@@ -1635,7 +1633,7 @@ outright. **Method defaults exactly like real curl's own do**: any
 `-d`/`--data` present with no explicit `-X` implies `POST`, not left as a
 `GET` with a body for the reader to notice.
 
-**One real, honest limit, stated rather than silently gotten wrong**: an
+**One real limit, stated rather than silently gotten wrong**: an
 unrecognized value-flag (one curl understands that isn't in this module's
 own table) is treated as boolean rather than risk swallowing the real URL
 as its argument — the safer of two wrong guesses, since the result is a

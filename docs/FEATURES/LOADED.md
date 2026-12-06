@@ -14,7 +14,7 @@ hot path. docmap.nvim's own `core/loaded_diff.lua` joins the result
 against its IR for `:DocBrowse loaded` mode: declared-but-not-loaded and
 loaded-but-not-declared, each a real discrepancy in its own direction.
 
-The one honest limit that shapes all of it: this reads `package.loaded` in
+The one limit that shapes all of it: this reads `package.loaded` in
 the current process only. A tree analyzed from a process that never
 actually loaded it sees nothing, which renders as "not loaded here", never
 as "declared but dead" — a distinction only a live session can draw.

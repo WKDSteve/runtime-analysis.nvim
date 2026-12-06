@@ -53,7 +53,7 @@ does not match what you instrument:
 require("runtime-analysis.statusline").status({ slow_mean_ms = 200 })
 ```
 
-## Honest limits
+## Limits
 
 **"Today", not "right now".** The light looks at `Data.days[today]` — the
 functions actually called today — and reads their error count and mean call
@@ -67,7 +67,7 @@ Two consequences worth knowing before you trust the colour:
 - Once a function has errored at all, any day it is called again shows red,
   even if today's calls all succeeded.
 
-That is the closest honest proxy for "currently" this data supports, and it
+That is the closest proxy for "currently" this data supports, and it
 is deliberately not dressed up as more. For anything finer, `:RATelemetry`
 shows the numbers themselves.
 

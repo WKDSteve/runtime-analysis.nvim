@@ -158,7 +158,7 @@ actually commits (an `<Esc>`-aborted line counts nothing). Built on
 `runtime-analysis.telemetry` itself, the same wrap mechanism the cost-vs-use
 report ([`FEATURE_LOG.md`](FEATURE_LOG.md) §7.2) already reads, pointed at
 editor input instead of code.
-See [`commands.md`](commands.md) for the honest limits (only mappings set after
+See [`commands.md`](commands.md) for the limits (only mappings set after
 `start`, only function-callback rhs, no per-buffer split). Module:
 [`lua/runtime-analysis/usage.lua`](../lua/runtime-analysis/usage.lua).
 

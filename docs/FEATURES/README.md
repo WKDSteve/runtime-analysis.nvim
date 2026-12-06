@@ -17,7 +17,7 @@ on what has already run.
 Three more answer a question rather than run a job. `:RA inspect <module>`
 walks a live module table — functions, upvalue counts, metatables, what a
 direct key shadows through `__index`. `:RA provenance vim.notify` says who
-wrapped a function: exact for this plugin's own wraps, honestly labelled as an
+wrapped a function: exact for this plugin's own wraps, labelled as an
 inference for anyone else's. `:RA usage` counts which of your own keymaps and
 typed commands you actually press — the one feature here that records what the
 *person* did rather than what the code did. And [BENCH.md](BENCH.md) times

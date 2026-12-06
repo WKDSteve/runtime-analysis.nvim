@@ -187,7 +187,7 @@ because parallel starts inflate each other; a second `:RA startup profile`
 while the first is still going would do exactly that to both reports, so it is
 refused with a message rather than allowed to quietly corrupt them.
 
-### Two honest limits
+### Two limits
 
 - **A measured start is not your start.** It is spawned with a pipe rather
   than a terminal, so a line like `reading stdin` shows up that an interactive
