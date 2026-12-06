@@ -523,7 +523,7 @@ return function(H)
     local entry = t.report().entries[1]
     H.eq(#entry.args, 4, "kept exactly max_arg_values distinct fingerprints")
     H.eq(entry.other, 46, "the rest landed in the other bucket")
-    H.eq(entry.distinct, 50, "distinct count still reported honestly")
+    H.eq(entry.distinct, 50, "distinct count still reported exactly")
     t.unwrap()
   end
 
@@ -653,7 +653,7 @@ return function(H)
     H.eq(entry.calls, 5, "all five calls counted")
     H.eq(#entry.callers, 3, "kept exactly max_arg_values distinct call sites")
     H.eq(entry.callers_other, 2, "the rest landed in the other bucket")
-    H.eq(entry.callers_distinct, 5, "distinct count still reported honestly")
+    H.eq(entry.callers_distinct, 5, "distinct count still reported exactly")
 
     t.stop()
     t.unwrap()
@@ -872,7 +872,7 @@ return function(H)
     H.eq(entry.errors, 50, "every error still counted despite the fingerprint cap")
     H.eq(#entry.error_fp, 4, "kept exactly max_arg_values distinct error fingerprints")
     H.eq(entry.error_other, 46, "the rest landed in the other bucket")
-    H.eq(entry.error_distinct, 50, "distinct count still reported honestly")
+    H.eq(entry.error_distinct, 50, "distinct count still reported exactly")
     t.unwrap()
   end
 
@@ -1994,11 +1994,11 @@ return function(H)
     )
 
     local empty_lines = report_mod.status_lines({})
-    H.eq(#empty_lines, 1, "status_lines: honest empty state is a single line")
+    H.eq(#empty_lines, 1, "status_lines: the empty state is a single line")
     H.eq(
       empty_lines[1],
       "no telemetry namespaces known -- nothing has run or persisted yet.",
-      "status_lines: honest empty state names what to do about it"
+      "status_lines: the empty state names what to do about it"
     )
 
     t.stop()

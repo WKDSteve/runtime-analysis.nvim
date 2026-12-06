@@ -72,7 +72,7 @@ return function(H)
     for _ in pairs(fns) do
       count = count + 1
     end
-    eq(count, 0, "functions: zero function keys, honestly, not treated as unloaded")
+    eq(count, 0, "functions: zero function keys, not treated as unloaded")
     package.loaded["__loaded_spec_data_only"] = nil
   end
 
