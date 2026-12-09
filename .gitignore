@@ -7,3 +7,6 @@ doc/tags
 # request-runner's environment files — real tokens belong here, never in
 # http-client.env.json, which is meant to be committed.
 http-client.private.env.json
+
+# Agent worktrees (marksman reads only .gitignore)
+.claude/worktrees/
