@@ -75,7 +75,7 @@ local config_validate = require("runtime-analysis.config.validate")
 -- `ExtraTarget` accepts -- see `validate_opts` below, called once at the top
 -- of `M.setup()`.
 local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export" }
-local KNOWN_EXPORT_OPTS = { "dir" }
+local KNOWN_EXPORT_OPTS = { "dir", "exclude" }
 local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
 local KNOWN_EXTRA_OPTS =
@@ -337,6 +337,13 @@ function M.setup(opts)
   -- Where `:RATelemetry export-all` writes with no argument. Set first: it does not depend on lazy.nvim at all.
   if type(opts.export) == "table" and opts.export.dir ~= nil then
     local ok, err = pcall(require("runtime-analysis.telemetry").set_export_dir, opts.export.dir)
+    if not ok then
+      notify.warn(tostring(err))
+    end
+  end
+  if type(opts.export) == "table" and opts.export.exclude ~= nil then
+    local ok, err =
+      pcall(require("runtime-analysis.telemetry").set_export_exclude, opts.export.exclude)
     if not ok then
       notify.warn(tostring(err))
     end

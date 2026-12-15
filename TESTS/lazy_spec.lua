@@ -16,6 +16,14 @@ return function(H)
     H.eq(ok, true, "setup() does not error when lazy.core.config is unavailable")
   end
 
+  -- `export.exclude` reaches export_all's default list, without lazy.nvim, like `export.dir`.
+  do
+    local telemetry = require("runtime-analysis.telemetry")
+    lazy_adapter.setup({ plugins = {}, export = { exclude = { "spec.lazy.work" } } })
+    H.eq(telemetry.export_exclude(), { "spec.lazy.work" }, "setup() opts.export.exclude is applied")
+    telemetry.set_export_exclude(nil)
+  end
+
   local seq = 0
   local function ns(name)
     seq = seq + 1

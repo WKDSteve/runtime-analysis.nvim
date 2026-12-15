@@ -740,7 +740,7 @@ require("runtime-analysis.telemetry.command").setup()
 :RATelemetry reset [ns]      " back up (prompted once, only if anything would be lost), then drop -- every instance, or just one
 :RATelemetry coverage
 :RATelemetry export [path]   " JSON; Markdown if .md; PDF if .pdf (needs pdfport.nvim)
-:RATelemetry export-all <dir>  " one Markdown file per namespace found ON DISK into <dir>
+:RATelemetry export-all <dir> [--only=a,b]  " <ns>.md + <ns>.json per namespace found ON DISK into <dir>
 :RATelemetry open [ns]       " render + open externally — see "Browser report" below
 :RATelemetry compare [ns] [days]   " "this week vs last week" — see below
 :RATelemetry startup [top]   " which module a plugin's startup cost sits in
@@ -841,8 +841,28 @@ required), one `<namespace>.md` file per namespace into the given
 directory — the way to get every instrumented plugin's report in one
 command without first loading all of them in the same session.
 
+Beside each report goes `<namespace>.json`: the raw aggregate exactly as the
+store holds it (per-day timing, buckets, argument fingerprints — everything the
+Markdown rounds or leaves out), wrapped as `{ namespace, exported_at, host,
+data }`. A later comparison reads these rather than parsing Markdown tables, and
+`host` keeps two machines that export into one archive apart. Live instances of
+the running process are flushed first, so the export is not up to a flush
+interval behind.
+
+`telemetry.export.exclude` (a list of namespaces) keeps a namespace out of every
+`export-all` — one that belongs in a different archive, say a work vault. Naming
+it with `--only=<ns>` exports it anyway, and only it, which is how it gets into
+that other archive:
+
 ```lua
-local written, failed = telemetry.export_all("~/telemetry-export")
+local written, failed, json = telemetry.export_all("~/telemetry-export")
+telemetry.export_all("~/work-vault/telemetry", { only = { "work-notes" } })
+```
+
+```lua
+require("runtime-analysis").setup({
+  telemetry = { export = { dir = "~/archive/telemetry", exclude = { "work-notes" } } },
+})
 ```
 
 ## Browser report

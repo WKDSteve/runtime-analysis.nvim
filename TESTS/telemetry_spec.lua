@@ -2714,6 +2714,86 @@ return function(H)
     disk_only_file:close()
     H.ok(disk_only_content:find("m.g", 1, true) ~= nil, "...with the real function key in it")
     H.ok(disk_only_content:find("7", 1, true) ~= nil, "...and the real call count")
+
+    -- Beside every report the raw aggregate as JSON: the numbers the Markdown rounds or leaves out, and the host.
+    local json_path = export_dir .. "/" .. store.sanitize(disk_only_ns) .. ".json"
+    local jf = io.open(json_path, "r")
+    H.ok(jf ~= nil, "export_all writes <ns>.json beside <ns>.md")
+    local decoded = vim.json.decode(jf:read("*a"))
+    jf:close()
+    H.eq(decoded.namespace, disk_only_ns, "the JSON names its namespace")
+    H.eq(decoded.host, vim.uv.os_gethostname(), "...and the host it was exported on")
+    H.ok(type(decoded.exported_at) == "number", "...and when")
+    H.eq(
+      decoded.data.functions["m.g"].calls,
+      7,
+      "...and carries the raw aggregate, not the rendered report"
+    )
+
+    -- A live instance's calls still in memory reach the export: export_all flushes first.
+    local pending_ns = ns("export_all_pending")
+    local pmod = { f = function() end }
+    local pt =
+      telemetry.new({ namespace = pending_ns, persist = true, dir = tmpdir, flush_interval_ms = 0 })
+    pt.wrap(pmod)
+    pt.start()
+    pt.flush()
+    pmod.f()
+    pmod.f()
+    pmod.f()
+    local pending_dir = tmpdir .. "-export-pending"
+    telemetry.export_all(pending_dir, { dir = tmpdir, only = { pending_ns } })
+    local pjf = io.open(pending_dir .. "/" .. store.sanitize(pending_ns) .. ".json", "r")
+    H.ok(pjf ~= nil, "only = { ns } exports that namespace")
+    local pdecoded = vim.json.decode(pjf:read("*a"))
+    pjf:close()
+    H.eq(
+      pdecoded.data.functions["f"].calls,
+      3,
+      "calls not flushed yet are in the export (export_all flushes first)"
+    )
+    H.ok(
+      io.open(pending_dir .. "/" .. store.sanitize(live_ns) .. ".md", "r") == nil,
+      "only = { ns } leaves every other namespace out"
+    )
+    pt.stop()
+    pt.unwrap()
+
+    -- exclude: a namespace that belongs in another archive stays out, unless it is asked for by name.
+    local excl_dir = tmpdir .. "-export-exclude"
+    telemetry.set_export_exclude({ disk_only_ns })
+    H.eq(telemetry.export_exclude(), { disk_only_ns }, "set_export_exclude keeps the list")
+    local ex_written = telemetry.export_all(excl_dir, { dir = tmpdir })
+    H.ok(
+      not vim.tbl_contains(ex_written, excl_dir .. "/" .. store.sanitize(disk_only_ns) .. ".md"),
+      "an excluded namespace is not exported"
+    )
+    H.ok(
+      vim.tbl_contains(ex_written, excl_dir .. "/" .. store.sanitize(live_ns) .. ".md"),
+      "...the others still are"
+    )
+    local only_dir = tmpdir .. "-export-only"
+    local only_written = telemetry.export_all(only_dir, { dir = tmpdir, only = { disk_only_ns } })
+    H.eq(
+      only_written,
+      { only_dir .. "/" .. store.sanitize(disk_only_ns) .. ".md" },
+      "only = { excluded ns } exports it anyway: naming it is the way to put it somewhere else"
+    )
+    telemetry.set_export_exclude(nil)
+    H.eq(telemetry.export_exclude(), {}, "set_export_exclude(nil) clears the list")
+    H.ok(not pcall(telemetry.set_export_exclude, "x"), "a string instead of a list is an error")
+
+    local split = require("runtime-analysis.telemetry.command")._split_only
+    local d1, o1 = split("C:/a b/c --only=x,y")
+    H.eq(
+      { d1, o1 },
+      { "C:/a b/c", { "x", "y" } },
+      "--only= is split off the end, the dir may contain spaces"
+    )
+    local d2, o2 = split("C:/a b/c")
+    H.eq({ d2, o2 }, { "C:/a b/c", nil }, "without --only= the whole argument is the dir")
+    local d3, o3 = split("--only=x")
+    H.eq({ d3, o3 }, { nil, { "x" } }, "--only= alone: no dir (the configured one is used)")
   end
 
   -- -------------------------------------------------------------------------

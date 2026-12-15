@@ -1181,11 +1181,28 @@ local function cmd_export(call)
   end
 end
 
----`:RATelemetry export-all`
+---Split a trailing `--only=a,b` off the argument of `export-all`. The directory comes first and may contain
+---spaces, so the flag is only recognised as the last word.
+---@param rest string|nil
+---@return string|nil dir
+---@return string[]|nil only
+function M._split_only(rest)
+  if not rest then
+    return nil, nil
+  end
+  local dir, list = rest:match("^(.-)%s*%-%-only=(%S+)%s*$")
+  if not list then
+    return rest, nil
+  end
+  local only = vim.split(list, ",", { trimempty = true })
+  return (dir ~= "" and dir or nil), (#only > 0 and only or nil)
+end
+
+---`:RATelemetry export-all [<dir>] [--only=<ns>,...]`
 ---@param call RuntimeAnalysis.TelemetryCall
 local function cmd_export_all(call)
   local mod = call.mod
-  local rest = call.rest
+  local rest, only = M._split_only(call.rest)
   if not rest or rest == "" then
     -- No argument: the configured target (`telemetry.export.dir`), never written over an earlier export
     local configured = mod.export_dir and mod.export_dir()
@@ -1195,7 +1212,7 @@ local function cmd_export_all(call)
     end
     rest = mod.fresh_dir(configured)
   end
-  local written, failed = mod.export_all(rest)
+  local written, failed = mod.export_all(rest, { only = only })
   if #failed > 0 then
     notify.warn(
       ("wrote %d report(s) to %s, %d failed: %s"):format(
@@ -1208,7 +1225,7 @@ local function cmd_export_all(call)
   elseif #written == 0 then
     notify.warn("no telemetry data found to export")
   else
-    notify.info(("wrote %d report(s) to %s"):format(#written, rest))
+    notify.info(("wrote %d report(s) (Markdown + JSON) to %s"):format(#written, rest))
   end
 end
 

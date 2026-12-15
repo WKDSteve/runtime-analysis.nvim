@@ -1529,28 +1529,82 @@ end
 ---`store.namespaces()`, so a namespace nothing has loaded THIS session still
 ---gets exported from whatever it last flushed. See `synth_report` for how a
 ---disk-only namespace's report is built.
+---
+---Beside each `<ns>.md` goes `<ns>.json`: the raw aggregate as the store holds it, wrapped with the namespace, the
+---time and the host it was exported on. The Markdown is for reading; a later analysis needs the numbers the Markdown
+---rounds or leaves out (per-day timing, buckets, argument fingerprints) and must be able to tell two machines apart.
+---Live instances of this process are flushed first, so the export is not up to a flush interval behind.
+---
+---`opts.exclude` (else the list `set_export_exclude` configured) leaves namespaces out; `opts.only` exports just
+---these and ignores the exclude list, which is how an excluded namespace still gets exported somewhere else.
 ---@param target_dir string
----@param opts? { dir?: string, report_opts?: RA.Telemetry.ReportOpts }
----@return string[] written  # paths written, one per exported namespace
+---@param opts? { dir?: string, report_opts?: RA.Telemetry.ReportOpts, exclude?: string[], only?: string[], json?: boolean }
+---@return string[] written  # Markdown paths written, one per exported namespace
 ---@return string[] failed   # namespaces that had data but could not be written
+---@return string[] json_written  # the `<ns>.json` beside each Markdown file (empty with `json = false`)
 function M.export_all(target_dir, opts)
   opts = opts or {}
   local cache_opts = { dir = opts.dir or paths.dir() }
+  local only = opts.only and #opts.only > 0 and opts.only or nil
+  local exclude = only and {} or (opts.exclude or M.export_exclude())
 
-  local written, failed = {}, {}
+  pcall(M.flush_all)
+
+  local host = (vim.uv or vim.loop).os_gethostname()
+  local written, failed, json_written = {}, {}, {}
   for _, namespace in ipairs(store.namespaces(cache_opts)) do
-    local data = store.load_readonly(namespace, cache_opts)
+    local wanted = (not only or vim.tbl_contains(only, namespace))
+      and not vim.tbl_contains(exclude, namespace)
+    local data = wanted and store.load_readonly(namespace, cache_opts) or nil
     if data then
+      local base = target_dir .. "/" .. store.sanitize(namespace)
       local report = synth_report(namespace, data, cache_opts, opts.report_opts)
-      local path = target_dir .. "/" .. store.sanitize(namespace) .. ".md"
-      if report_file.write(path, report_mod.markdown(report)) then
-        written[#written + 1] = path
+      local ok = report_file.write(base .. ".md", report_mod.markdown(report))
+      if ok and opts.json ~= false then
+        local encoded = require("lib.lua.json").encode({
+          namespace = namespace,
+          exported_at = os.time(),
+          host = host,
+          data = data,
+        })
+        ok = encoded ~= nil and report_file.write(base .. ".json", { encoded }) or false
+        if ok then
+          json_written[#json_written + 1] = base .. ".json"
+        end
+      end
+      if ok then
+        written[#written + 1] = base .. ".md"
       else
         failed[#failed + 1] = namespace
       end
     end
   end
-  return written, failed
+  return written, failed, json_written
+end
+
+---@type string[]
+local export_exclude = {}
+
+---Namespaces `export_all` leaves out unless named in `opts.only` (a namespace that belongs in a different archive,
+---say a work vault). `nil` or `{}` clears the list.
+---@param list string[]|nil
+function M.set_export_exclude(list)
+  if list ~= nil and type(list) ~= "table" then
+    error("telemetry export exclude must be a list of namespaces, got " .. type(list), 2)
+  end
+  local out = {}
+  for _, name in ipairs(list or {}) do
+    if type(name) == "string" and name ~= "" then
+      out[#out + 1] = name
+    end
+  end
+  export_exclude = out
+end
+
+---The namespaces `export_all` leaves out by default (a copy).
+---@return string[]
+function M.export_exclude()
+  return vim.list_slice(export_exclude, 1, #export_exclude)
 end
 
 ---@type string|(fun(): string|nil)|nil
