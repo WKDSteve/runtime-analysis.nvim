@@ -132,6 +132,8 @@ local function flush_reminders()
 end
 
 local DEFAULTS = {
+  -- Days of per-day timing kept on disk. `M.set_retention_days` changes it for every instance created
+  -- afterwards that does not pass its own; totals are kept regardless.
   retention_days = 30,
   flush_interval_ms = 60000,
   max_arg_values = 32,
@@ -1246,6 +1248,51 @@ local function default_module_filter(name)
   return true
 end
 
+---The `retention_days` of every instance created from now on that does not pass its own: how many days of
+---per-day timing stay on disk. A measurement period longer than the default 30 days needs a larger one,
+---or its first days are gone before the export. nil restores 30.
+---@param days integer|nil
+function M.set_retention_days(days)
+  if days == nil then
+    DEFAULTS.retention_days = 30
+    return
+  end
+  if type(days) ~= "number" or days < 1 or days ~= math.floor(days) then
+    error(
+      ("telemetry.set_retention_days: a whole number of days >= 1, got %s"):format(tostring(days)),
+      2
+    )
+  end
+  DEFAULTS.retention_days = days
+end
+
+---The default `retention_days` (`M.set_retention_days`).
+---@return integer
+function M.retention_days()
+  return DEFAULTS.retention_days
+end
+
+---The code state of the repository `dir` is in, for `Options.info`: `{ branch, commit }`, read from the
+---files in `.git` (no `git` process, cheap enough for every plugin at startup). nil when `dir` is in no
+---repository, the files cannot answer it the way git would, or lib.nvim is too old to read them.
+---A later analysis uses it to tell which code the numbers were measured on.
+---@param dir string|nil
+---@return { branch: string|nil, commit: string }|nil
+function M.code_info(dir)
+  if type(dir) ~= "string" or dir == "" then
+    return nil
+  end
+  local ok, files = pcall(require, "lib.nvim.git.files")
+  if not ok or type(files) ~= "table" or type(files.head) ~= "function" then
+    return nil
+  end
+  local ok_head, head = pcall(files.head, dir)
+  if not ok_head or type(head) ~= "table" or type(head.sha) ~= "string" then
+    return nil
+  end
+  return { branch = head.branch, commit = head.sha }
+end
+
 ---Convenience wrapper around `new()` + `wrap()`/`wrap_loaded()` + `start()`
 ---for the shape every "auto-instrument on load" caller needs, regardless of
 ---which plugin manager drives it: given a namespace and a plugin's root Lua
@@ -1262,7 +1309,8 @@ function M.auto(opts)
     return nil
   end
 
-  local t = M.new({ namespace = opts.namespace, persist = opts.persist, dir = opts.dir })
+  local t =
+    M.new({ namespace = opts.namespace, persist = opts.persist, dir = opts.dir, info = opts.info })
   if opts.deep then
     t.wrap_loaded(main, { module_filter = opts.module_filter or default_module_filter })
   else

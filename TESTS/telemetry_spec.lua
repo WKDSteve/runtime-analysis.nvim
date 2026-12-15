@@ -2812,6 +2812,70 @@ return function(H)
     H.eq({ d3, o3 }, { nil, { "x" } }, "--only= alone: no dir (the configured one is used)")
   end
 
+  -- set_retention_days: a measurement period longer than 30 days keeps its first days.
+  do
+    local old_day = os.date("%Y-%m-%d", os.time() - 45 * 86400)
+    local function flushed_days(days)
+      local rns = ns("retention")
+      local data = store.empty()
+      data.days[old_day] = { f = 1 }
+      store.save(rns, data, { dir = tmpdir })
+      telemetry.set_retention_days(days)
+      local mod = { f = function() end }
+      local inst = telemetry.new({ namespace = rns, persist = true, dir = tmpdir })
+      telemetry.set_retention_days(nil)
+      inst.wrap(mod)
+      inst.start()
+      mod.f()
+      inst.flush()
+      inst.stop()
+      inst.unwrap()
+      return store.load_readonly(rns, { dir = tmpdir }).days
+    end
+    H.eq(flushed_days(nil)[old_day], nil, "default retention: a day 45 days back is pruned")
+    H.ok(flushed_days(60)[old_day] ~= nil, "set_retention_days(60): it is kept")
+    H.eq(telemetry.retention_days(), 30, "set_retention_days(nil) restores 30")
+    H.ok(not pcall(telemetry.set_retention_days, 0), "0 days is refused")
+    H.ok(not pcall(telemetry.set_retention_days, "60"), "a string is refused")
+  end
+
+  -- code_info: which code the numbers were measured on, from the files in `.git`, kept in `info`.
+  do
+    local repo = tmpdir .. "-code-info"
+    local sha = ("ab"):rep(20)
+    vim.fn.mkdir(repo .. "/.git/refs/heads", "p")
+    vim.fn.mkdir(repo .. "/lua/plug", "p")
+    vim.fn.writefile({ "ref: refs/heads/main" }, repo .. "/.git/HEAD")
+    vim.fn.writefile({ sha }, repo .. "/.git/refs/heads/main")
+    H.eq(
+      telemetry.code_info(repo .. "/lua/plug"),
+      { branch = "main", commit = sha },
+      "code_info(): branch and commit of the repository a directory is in"
+    )
+    H.eq(telemetry.code_info(nil), nil, "code_info(nil): nil")
+    H.eq(telemetry.code_info(vim.fn.tempname()), nil, "code_info(): nil outside any repository")
+
+    local info_ns = ns("code_info")
+    package.loaded["fakecodeinfo"] = { f = function() end }
+    local inst = assert(telemetry.auto({
+      namespace = info_ns,
+      main = "fakecodeinfo",
+      persist = true,
+      dir = tmpdir,
+      info = telemetry.code_info(repo),
+    }))
+    package.loaded["fakecodeinfo"].f()
+    inst.flush()
+    H.eq(
+      store.load_readonly(info_ns, { dir = tmpdir }).info,
+      { branch = "main", commit = sha },
+      "auto({ info }) carries the code state to disk"
+    )
+    inst.stop()
+    inst.unwrap()
+    package.loaded["fakecodeinfo"] = nil
+  end
+
   -- -------------------------------------------------------------------------
   -- export-all without an argument: the configured target, never over an earlier export
   -- -------------------------------------------------------------------------

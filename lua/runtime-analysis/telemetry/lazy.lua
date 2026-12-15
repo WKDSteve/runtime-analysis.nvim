@@ -74,7 +74,7 @@ local config_validate = require("runtime-analysis.config.validate")
 -- The exact fields each of `RA.Telemetry.LazyOpts`, `LazyPluginOpts` and
 -- `ExtraTarget` accepts -- see `validate_opts` below, called once at the top
 -- of `M.setup()`.
-local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export" }
+local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export", "retention_days" }
 local KNOWN_EXPORT_OPTS = { "dir", "exclude" }
 local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
@@ -158,9 +158,12 @@ local configured
 ---@param namespace string
 ---@param main string
 ---@param settings table
+---@param dir string|nil  # the plugin's checkout, for the code state in `info`
 ---@return RA.Telemetry.Instance|nil
-local function auto_wrap(namespace, main, settings)
-  return require("runtime-analysis.telemetry").auto({
+local function auto_wrap(namespace, main, settings, dir)
+  local telemetry = require("runtime-analysis.telemetry")
+  return telemetry.auto({
+    info = telemetry.code_info(dir),
     namespace = namespace,
     main = main,
     deep = settings.deep,
@@ -190,6 +193,27 @@ local function loaded_mains(target)
   return out
 end
 
+---The directory a loaded module's file is in, from the source of one of its functions: an `extra`
+---target has no plugin spec that names its checkout.
+---@internal
+---@param main string
+---@return string|nil
+local function module_dir(main)
+  local mod = package.loaded[main] or package.loaded[main .. ".init"]
+  if type(mod) ~= "table" then
+    return nil
+  end
+  for _, value in pairs(mod) do
+    if type(value) == "function" then
+      local source = debug.getinfo(value, "S").source
+      if type(source) == "string" and source:sub(1, 1) == "@" then
+        return vim.fs.dirname(source:sub(2))
+      end
+    end
+  end
+  return nil
+end
+
 ---Wrap and start one `extra` target across every prefix of it that is loaded.
 ---
 ---Deliberately NOT `telemetry.auto()`, which the `plugins` path uses: that
@@ -213,6 +237,7 @@ local function wrap_extra(target)
       namespace = target.namespace,
       persist = target.persist,
       dir = target.dir,
+      info = telemetry.code_info(module_dir(mains[1])),
     })
 
   for _, main in ipairs(mains) do
@@ -396,6 +421,15 @@ function M.setup(opts)
 
   configured = opts
 
+  -- Before anything below creates an instance: every one of them (plugins, extra, lib.nvim) takes it.
+  if opts.retention_days ~= nil then
+    local ok, err =
+      pcall(require("runtime-analysis.telemetry").set_retention_days, opts.retention_days)
+    if not ok then
+      notify.warn(tostring(err))
+    end
+  end
+
   -- Where `:RATelemetry export-all` writes with no argument. Set first: it does not depend on lazy.nvim at all.
   if type(opts.export) == "table" and opts.export.dir ~= nil then
     local ok, err = pcall(require("runtime-analysis.telemetry").set_export_dir, opts.export.dir)
@@ -465,7 +499,7 @@ function M.setup(opts)
     -- auto() itself returns nil when nothing of `main` is loaded yet, so a
     -- plugin the catch-up scan visits too early is simply left for the
     -- autocmd below to pick up once it actually loads.
-    if auto_wrap(settings.namespace, main, settings) then
+    if auto_wrap(settings.namespace, main, settings, plugin.dir) then
       started[plugin_name] = true
       if settings.deep then
         followed[plugin_name] = { main = main, settings = settings }

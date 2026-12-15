@@ -276,6 +276,7 @@
 ---@field persist? boolean                              # forwarded to new() (default true)
 ---@field dir? string                                   # forwarded to new() -- cache directory override
 ---@field module_filter? fun(name: string): boolean      # default: excludes `@types` modules
+---@field info? table                                   # forwarded to new() -- e.g. `telemetry.code_info(plugin.dir)`
 
 ---One entry in `RA.Telemetry.load_snapshots` — enough to build a picker
 ---without loading every snapshot's full data first.
@@ -286,6 +287,9 @@
 ---@class RA.Telemetry
 ---@field new fun(opts: RA.Telemetry.Options): RA.Telemetry.Instance
 ---@field auto fun(opts: RA.Telemetry.AutoOpts): RA.Telemetry.Instance|nil
+---@field code_info fun(dir: string|nil): { branch: string|nil, commit: string }|nil
+---@field set_retention_days fun(days: integer|nil)
+---@field retention_days fun(): integer
 ---@field instances fun(): RA.Telemetry.Instance[]
 ---@field get fun(namespace: string): RA.Telemetry.Instance|nil
 ---@field load fun(namespace: string, opts?: Lib.Cache.Opts): RA.Telemetry.Data|nil
@@ -376,6 +380,7 @@
 ---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string }|false
 ---@field export? { exclude?: string[], dir?: string|fun(): string|nil }  # where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
+---@field retention_days? integer                                  # days of per-day timing kept on disk by every instance (default 30); longer than the measurement period
 
 -- ---------------------------------------------------------------------------
 -- :RATelemetrySetupAll / :RATelemetrySetupAllFull (telemetry/setup_all.lua)

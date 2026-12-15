@@ -22,6 +22,9 @@ return function(H)
     lazy_adapter.setup({ plugins = {}, export = { exclude = { "spec.lazy.work" } } })
     H.eq(telemetry.export_exclude(), { "spec.lazy.work" }, "setup() opts.export.exclude is applied")
     telemetry.set_export_exclude(nil)
+    lazy_adapter.setup({ plugins = {}, retention_days = 60 })
+    H.eq(telemetry.retention_days(), 60, "setup() opts.retention_days is applied")
+    telemetry.set_retention_days(nil)
   end
 
   local seq = 0
@@ -238,6 +241,13 @@ return function(H)
     })
     local cfg = assert(telemetry.get(ns_cfg))
     H.eq(#cfg.wrapped_keys(), 1, "extra: what is loaded at the wrap")
+    -- The fake config's functions live in this file, so its code state is the one of this checkout.
+    local here = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
+    H.eq(
+      cfg.report().info,
+      telemetry.code_info(here) or {},
+      "extra: info is the code state of the repository its first prefix is loaded from"
+    )
 
     package.loaded["fakecfg_a.later"] = { two = function() end }
     package.loaded["fakecfg_b"] = { three = function() end }

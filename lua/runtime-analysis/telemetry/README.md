@@ -120,7 +120,7 @@ persisted counts.
 | --- | --- | --- |
 | `namespace` | `"unnamed"` | required in practice; also the on-disk cache key |
 | `dir` | `stdpath("state")/runtime-analysis.nvim` | store directory override (see [Where the data lives](#where-the-data-lives)) |
-| `retention_days` | `30` | day buckets older than this are pruned on flush |
+| `retention_days` | `30` | day buckets older than this are pruned on flush; `telemetry.set_retention_days(n)` (or `telemetry.retention_days` in the setup options) changes the default for every instance created afterwards |
 | `flush_interval_ms` | `60000` | debounced periodic flush; `0` disables |
 | `remind_after` | `{ days = 7, calls = 50000 }` | lifecycle reminder; `false` opts out |
 | `persist` | `true` | `false` keeps everything in memory |
@@ -279,6 +279,15 @@ require("runtime-analysis.telemetry.lazy").setup({
   lib_nvim = { profile_args = false }, -- false/omit to skip entirely
 })
 ```
+
+Every instance this module creates records the code it measures in `info`:
+`{ branch, commit }` of the plugin's checkout (an `extra` target: of the
+repository its first loaded prefix comes from), read from the `.git` files
+without a `git` process (`telemetry.code_info(dir)`). A later comparison can
+then tell which numbers came from which code. `retention_days = 60` next to
+`plugins` keeps per-day timing for 60 days instead of 30, for every instance
+(plugins, `extra`, lib.nvim) — needed when a measurement period runs longer
+than a month.
 
 Wire it from `runtime-analysis.nvim`'s own plugin spec, not a separate
 config file or a call before `lazy.setup()`:
