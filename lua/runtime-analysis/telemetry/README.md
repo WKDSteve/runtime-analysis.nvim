@@ -740,6 +740,7 @@ require("runtime-analysis.telemetry.command").setup()
 :RATelemetry reset [ns]      " back up (prompted once, only if anything would be lost), then drop -- every instance, or just one
 :RATelemetry coverage
 :RATelemetry export [path]   " JSON; Markdown if .md; PDF if .pdf (needs pdfport.nvim)
+:RATelemetry rescan          " wrap what followed targets required since their last look, no reset
 :RATelemetry export-all <dir> [--only=a,b]  " <ns>.md + <ns>.json per namespace found ON DISK into <dir>
 :RATelemetry open [ns]       " render + open externally — see "Browser report" below
 :RATelemetry compare [ns] [days]   " "this week vs last week" — see below

@@ -622,6 +622,10 @@ the rest of this plugin. Command surface: >
   :RATelemetry coverage        which wrapped functions were never called
   :RATelemetry export [path]   JSON; Markdown if .md; PDF if .pdf (needs
                                pdfport.nvim, optional dependency)
+  :RATelemetry rescan          wrap what followed plugins and `extra`
+                               targets required since their last look,
+                               without a reset (runs by itself after
+                               VimEnter and in idle moments)
   :RATelemetry export-all <dir> [--only=a,b]
                                <ns>.md and the raw <ns>.json per namespace
                                found on disk into <dir> — not limited to
@@ -647,8 +651,8 @@ the rest of this plugin. Command surface: >
                                configures that is loaded right now: back up
                                existing data (one prompt for the whole run),
                                reset, re-wrap (picks up any submodule loaded
-                               after the first wrap -- the fix if some
-                               functions never show argument data), start
+                               after the first wrap; `:RATelemetry rescan`
+                               does that without a reset), start
                                with that plugin's own profile_args/timing
   :RATelemetrySetupAllFull     same as SetupAll, forcing profile_args and
                                timing on for every plugin regardless of its

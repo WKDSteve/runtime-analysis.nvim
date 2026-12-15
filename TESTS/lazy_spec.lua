@@ -218,6 +218,50 @@ return function(H)
     end
   end
 
+  -- An `extra` target (the reader's config) gets the same look: modules it requires later, and a
+  -- prefix of it that was not loaded at all at the first wrap.
+  do
+    local ns_cfg = ns("extra-rescan")
+    package.loaded["fakecfg_a"] = { one = function() end }
+    package.loaded["fakecfg_b"] = nil
+    lazy_adapter.setup({
+      plugins = {},
+      lib_nvim = false,
+      extra = {
+        {
+          namespace = ns_cfg,
+          mains = { "fakecfg_a", "fakecfg_b" },
+          persist = false,
+          wrap_at = "setup",
+        },
+      },
+    })
+    local cfg = assert(telemetry.get(ns_cfg))
+    H.eq(#cfg.wrapped_keys(), 1, "extra: what is loaded at the wrap")
+
+    package.loaded["fakecfg_a.later"] = { two = function() end }
+    package.loaded["fakecfg_b"] = { three = function() end }
+    lazy_adapter.rescan()
+    H.eq(
+      #cfg.wrapped_keys(),
+      3,
+      "extra: rescan() wraps a later submodule and a prefix loaded since"
+    )
+
+    package.loaded["fakecfg_a.cmd"] = { four = function() end }
+    require("runtime-analysis.telemetry.command").setup()
+    vim.cmd("RATelemetry rescan")
+    H.eq(#cfg.wrapped_keys(), 4, ":RATelemetry rescan looks at once")
+
+    cfg.stop()
+    cfg.unwrap()
+    for name in pairs(package.loaded) do
+      if name:match("^fakecfg_") then
+        package.loaded[name] = nil
+      end
+    end
+  end
+
   -- What a report of 0 calls can mean (mdview.nvim: 223 functions, no call). A command that
   -- reaches its function through the module is counted however early it was bound; only a
   -- function saved before the wrap is out of sight.

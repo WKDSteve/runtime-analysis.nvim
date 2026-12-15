@@ -142,6 +142,10 @@ local RESCAN_EVERY_MS = 30000
 ---@type table<string, { main: string, settings: RA.Telemetry.LazyPluginOpts }>
 local followed = {}
 
+---The `extra` targets wrapped so far with `deep` (their default), by namespace, for the same look.
+---@type table<string, RA.Telemetry.ExtraTarget>
+local followed_extra = {}
+
 ---The `opts` handed to the most recent `M.setup()` call -- kept around so
 ---`M.candidates()` (in turn, `:RATelemetrySetupAll`/`:RATelemetrySetupAllFull`,
 ---telemetry/setup_all.lua) can reuse the exact same plugin policy instead of
@@ -166,33 +170,6 @@ local function auto_wrap(namespace, main, settings)
     persist = settings.persist,
     dir = settings.dir,
   })
-end
-
----Wrap what a `deep` plugin has loaded since the last look, and give it the settings of the
----plugin. Looks up the instance each time: `:RATelemetrySetupAll` replaces it. A namespace that
----is not running was stopped or disabled on purpose, and nothing here starts it again.
----
----Reaches modules the plugin requires after its `User LazyLoad`, with the limit every wrap has: a
----consumer that saved a function in a local before this ran holds the raw one.
-function M.rescan()
-  local telemetry = require("runtime-analysis.telemetry")
-  for _, plugin in pairs(followed) do
-    local settings = plugin.settings
-    local inst = telemetry.get(settings.namespace)
-    if inst and inst.is_running() then
-      local before = #inst.wrapped_keys()
-      inst.wrap_loaded(plugin.main, { module_filter = telemetry.default_module_filter })
-      -- Only for something new: `start` attaches every target again and restarts the flush timer,
-      -- so a look that finds nothing must not push the next flush back.
-      if #inst.wrapped_keys() > before then
-        inst.start({
-          profile_args = settings.profile_args or nil,
-          time = settings.timing or nil,
-          errors = settings.errors ~= false or nil,
-        })
-      end
-    end
-  end
 end
 
 ---Every prefix of one `extra` target that is currently loaded. Empty when
@@ -254,7 +231,52 @@ local function wrap_extra(target)
     time = target.timing or nil,
     errors = target.errors ~= false or nil,
   })
+  if target.deep ~= false then
+    followed_extra[target.namespace] = target
+  end
   return true
+end
+
+---Wrap what a `deep` plugin has loaded since the last look, and give it the settings of the
+---plugin. Looks up the instance each time: `:RATelemetrySetupAll` replaces it. A namespace that
+---is not running was stopped or disabled on purpose, and nothing here starts it again.
+---
+---Reaches modules the plugin requires after its `User LazyLoad`, with the limit every wrap has: a
+---consumer that saved a function in a local before this ran holds the raw one.
+---
+---`extra` targets get the same look: a config requires most of its modules lazily too, and every
+---prefix of one that is loaded by now is walked, including one that was not loaded at the first wrap.
+function M.rescan()
+  local telemetry = require("runtime-analysis.telemetry")
+
+  ---@param settings table  # profile_args, timing, errors of the target
+  ---@param mains string[]
+  local function look(namespace, settings, mains)
+    local inst = telemetry.get(namespace)
+    if not (inst and inst.is_running()) then
+      return
+    end
+    local before = #inst.wrapped_keys()
+    for _, main in ipairs(mains) do
+      inst.wrap_loaded(main, { module_filter = telemetry.default_module_filter })
+    end
+    -- Only for something new: `start` attaches every target again and restarts the flush timer,
+    -- so a look that finds nothing must not push the next flush back.
+    if #inst.wrapped_keys() > before then
+      inst.start({
+        profile_args = settings.profile_args or nil,
+        time = settings.timing or nil,
+        errors = settings.errors ~= false or nil,
+      })
+    end
+  end
+
+  for _, plugin in pairs(followed) do
+    look(plugin.settings.namespace, plugin.settings, { plugin.main })
+  end
+  for namespace, target in pairs(followed_extra) do
+    look(namespace, target, loaded_mains(target))
+  end
 end
 
 ---@internal
@@ -328,6 +350,46 @@ local function setup_extra(extra)
   end
 end
 
+---Look again after VimEnter and in idle moments (`M.rescan`). Safe to call more than once: the
+---group is cleared each time, so the autocmds exist once.
+---@internal
+local function watch()
+  local group = autocmd.group("runtime_analysis_telemetry_rescan", true)
+
+  -- Scheduled for the same reason as `extra`: behind what a config defers from its own VimEnter.
+  if vim.v.vim_did_enter == 1 then
+    vim.schedule(M.rescan)
+  else
+    autocmd.create("VimEnter", function()
+      vim.schedule(M.rescan)
+    end, {
+      once = true,
+      group = group,
+      desc = "runtime-analysis.telemetry: wrap what the plugins loaded during startup",
+    })
+  end
+
+  local looked_at, modules = nil, nil
+  autocmd.create("CursorHold", function()
+    local now = vim.uv.now()
+    if looked_at and now - looked_at < RESCAN_EVERY_MS then
+      return
+    end
+    looked_at = now
+    local count = 0
+    for _ in pairs(package.loaded) do
+      count = count + 1
+    end
+    if count ~= modules then
+      modules = count
+      M.rescan()
+    end
+  end, {
+    group = group,
+    desc = "runtime-analysis.telemetry: wrap what the plugins required since the last look",
+  })
+end
+
 ---@param opts RA.Telemetry.LazyOpts
 function M.setup(opts)
   validate_opts(opts)
@@ -349,8 +411,11 @@ function M.setup(opts)
     end
   end
 
-  if type(opts.extra) == "table" then
+  followed_extra = {}
+  if type(opts.extra) == "table" and #opts.extra > 0 then
     setup_extra(opts.extra)
+    -- `extra` works without lazy.nvim, so its look again must not wait for the guard below.
+    watch()
   end
 
   local ok_config, lazy_config = pcall(require, "lazy.core.config")
@@ -426,40 +491,7 @@ function M.setup(opts)
     desc = "runtime-analysis.telemetry: wrap+start an instance for each plugin as it loads",
   })
 
-  local group = autocmd.group("runtime_analysis_telemetry_rescan", true)
-
-  -- Scheduled for the same reason as `extra`: behind what a config defers from its own VimEnter.
-  if vim.v.vim_did_enter == 1 then
-    vim.schedule(M.rescan)
-  else
-    autocmd.create("VimEnter", function()
-      vim.schedule(M.rescan)
-    end, {
-      once = true,
-      group = group,
-      desc = "runtime-analysis.telemetry: wrap what the plugins loaded during startup",
-    })
-  end
-
-  local looked_at, modules = nil, nil
-  autocmd.create("CursorHold", function()
-    local now = vim.uv.now()
-    if looked_at and now - looked_at < RESCAN_EVERY_MS then
-      return
-    end
-    looked_at = now
-    local count = 0
-    for _ in pairs(package.loaded) do
-      count = count + 1
-    end
-    if count ~= modules then
-      modules = count
-      M.rescan()
-    end
-  end, {
-    group = group,
-    desc = "runtime-analysis.telemetry: wrap what the plugins required since the last look",
-  })
+  watch()
 end
 
 ---The `opts` the most recent `M.setup()` call received, unchanged --

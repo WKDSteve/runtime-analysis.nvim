@@ -35,9 +35,12 @@
 ---   :RATelemetry coverage        which wrapped functions were never called
 ---   :RATelemetry export [path]   write a snapshot (JSON, Markdown if path
 ---                                ends .md, PDF via pdfport.nvim if .pdf)
----   :RATelemetry export-all [<dir>]  one Markdown file per namespace found on
----                                disk into <dir> -- unlike `export`, not
----                                limited to this session's live instances
+---   :RATelemetry export-all [<dir>] [--only=<ns>,...]  <ns>.md and the raw
+---                                <ns>.json per namespace found on disk into
+---                                <dir> -- unlike `export`, not limited to
+---                                this session's live instances
+---   :RATelemetry rescan          wrap what followed targets required since
+---                                their last look, without a reset
 ---   :RATelemetry open [ns]       render + open (report_style: auto/kit/preview-tab/mdview/file/html)
 ---   :RATelemetry compare [ns] [days]  this window vs the one before it (default 7d)
 ---   :RATelemetry startup [top]   which module a plugin's startup cost sits in
@@ -237,6 +240,7 @@ local SUBCOMMANDS = {
   "snapshot-compare",
   "setup",
   "full",
+  "rescan",
 }
 
 ---@internal
@@ -1214,7 +1218,9 @@ end
 ---@param call RuntimeAnalysis.TelemetryCall
 local function cmd_export_all(call)
   local mod = call.mod
-  local rest, only = M._split_only(call.rest)
+  -- Every word after `export-all`, not just the next one: `--only=` follows the directory as its own word.
+  local words = call.fargs and #call.fargs > 1 and table.concat(call.fargs, " ", 2) or call.rest
+  local rest, only = M._split_only(words)
   if not rest or rest == "" then
     -- No argument: the configured target (`telemetry.export.dir`), never written over an earlier export
     local configured = mod.export_dir and mod.export_dir()
@@ -1239,6 +1245,22 @@ local function cmd_export_all(call)
   else
     notify.info(("wrote %d report(s) (Markdown + JSON) to %s"):format(#written, rest))
   end
+end
+
+---`:RATelemetry rescan`: wrap now what the followed targets have required since their last look,
+---without resetting anything. The same look runs by itself after VimEnter and in idle moments.
+---@param call RuntimeAnalysis.TelemetryCall
+local function cmd_rescan(call)
+  local function count()
+    local n = 0
+    for _, inst in ipairs(call.mod.instances()) do
+      n = n + #inst.wrapped_keys()
+    end
+    return n
+  end
+  local before = count()
+  require("runtime-analysis.telemetry.lazy").rescan()
+  notify.info(("rescan: %d function(s) newly wrapped"):format(count() - before))
 end
 
 ---`:RATelemetry open`
@@ -1508,6 +1530,7 @@ local HANDLERS = {
   ["snapshot-compare"] = cmd_snapshot_compare,
   setup = cmd_setup,
   full = cmd_setup,
+  rescan = cmd_rescan,
   compare = cmd_compare,
 }
 
@@ -1519,7 +1542,7 @@ function M.setup()
     handler({ mod = telemetry(), first = first, rest = args.fargs[2], fargs = args.fargs })
   end, {
     nargs = "*",
-    desc = "runtime-analysis.telemetry: report|status|start|stop|flush|reset|disable|enable|disabled|coverage|export|export-all|open|compare|startup|flamegraph|cost|snapshot|snapshots|snapshot-compare|setup|full [namespace] [days]",
+    desc = "runtime-analysis.telemetry: report|status|start|stop|flush|reset|disable|enable|disabled|coverage|export|export-all|open|compare|startup|flamegraph|cost|snapshot|snapshots|snapshot-compare|setup|full|rescan [namespace] [days]",
     complete = function(arg_lead, cmd_line)
       local before = cmd_line:sub(1, #cmd_line - #arg_lead)
       local sub = before:match("^%S+%s+(%S+)%s+%S*$")

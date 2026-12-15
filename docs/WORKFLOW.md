@@ -157,21 +157,21 @@ nothing was ever recompiled, only swapped back out.
 a plugin (this config's own `lua/config/telemetry.lua` defaults it to `true`
 for every personal plugin) — a function that still shows no `args` bucket
 was very likely never wrapped in the first place, not profiled-without-args.
-`wrap_loaded()` walks `package.loaded` exactly once, at catch-up-scan or
-`User LazyLoad` time; a submodule the plugin `require`s *afterward* — a
-command handler pulled in on first use, a UI module loaded on first
-keypress — is invisible from that point on, permanently, until something
-re-scans. Zero calls, no argument fingerprint, and nothing about it looks
-like an error.
+`wrap_loaded()` walks `package.loaded` at catch-up-scan or `User LazyLoad`
+time; a submodule the plugin `require`s *afterward* — a command handler
+pulled in on first use, a UI module loaded on first keypress — is not in
+that first walk. A `deep` plugin and every `extra` target (your config) is
+therefore looked at again: once after VimEnter, and in an idle moment
+(`CursorHold`) at most every 30 s once `package.loaded` has grown. Only what
+is new is wrapped, nothing is reset. To look at once, without waiting for
+the idle moment:
 
 ```
-:RATelemetrySetupAll
+:RATelemetry rescan
 ```
 
-re-wraps every configured, currently-loaded plugin (backing up and
-resetting its data first — see below), which is exactly the fix: use the
-feature whose module loaded late at least once, then rerun
-`:RATelemetrySetupAll`(`Full`) and the newly-loaded functions join the wrap.
+What stays out of sight: a function a consumer saved in a local before the
+wrap, and a plugin wrapped façade-only (`deep = false`).
 
 ## Bulk backup + reset + restart, across every plugin at once
 
@@ -341,20 +341,17 @@ deliberately late phase of your own, `wrap_at = "manual"` plus an explicit
 `:RATelemetry setup nvim-config` from that phase is the correct version;
 `wrap_at = "setup"` is right only for something already fully loaded.
 
-**A config's blind spot is bigger than a plugin's**, for a structural
-reason: configs lazy-require far more (a `bindings/mappings/*` submodule
-pulled in on first keypress). Anything first required after the wrap stays
-unwrapped and reads as zero calls — indistinguishable at a glance from
-"never used", which is exactly the wrong conclusion. So for a config, make
-the re-wrap a habit rather than an exception:
+**A config lazy-requires more than a plugin** (a `bindings/mappings/*`
+submodule pulled in on first keypress). The look again described above
+covers it: every prefix in `mains` that is loaded by then is walked again,
+including one that was not loaded at all at the first wrap, without a reset.
+`:RATelemetry rescan` does it at once.
 
 ```
-:RATelemetry setup nvim-config     " re-wrap, keep this target's own policy
+:RATelemetry setup nvim-config     " start a fresh window: back up, reset, re-wrap
 :RATelemetry full nvim-config      " same, forcing arguments + timing on
 ```
 
-Use the features you suspect load late at least once in the session first,
-*then* re-wrap. Both commands back up existing data (one prompt) and reset
-before re-wrapping, so treat them as "start a fresh measurement window",
-not as a free refresh — `:RATelemetry snapshot nvim-config` first if the
-old window is worth keeping.
+Both back up existing data (one prompt) and reset before re-wrapping, so they
+are "start a fresh measurement window", not a refresh —
+`:RATelemetry snapshot nvim-config` first if the old window is worth keeping.

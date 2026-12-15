@@ -902,12 +902,13 @@ For every target that is loaded right now:
    `wrap_loaded()`/`wrap()` called again — a no-op for anything already
    registered, but it is also what picks up a submodule the plugin required
    *after* its first wrap snapshot (the catch-up scan at startup, or its own
-   `User LazyLoad` moment). A submodule loaded that way stays permanently
-   unwrapped otherwise: zero calls, no argument data, not because
-   `profile_args` was ever off but because nothing ever hooked that
-   function. **This is the fix if some functions never show argument data
-   while others from the same plugin do** — rerun `:RATelemetrySetupAll`
-   (or `Full`) after using the feature whose module loaded late, and the
+   `User LazyLoad` moment). For a `deep` plugin and an `extra` target the
+   look again after VimEnter and in idle moments does that too, without a
+   reset (`:RATelemetry rescan` at once); this step matters for a façade-only
+   plugin, or when the old numbers should go anyway. **If some functions never
+   show argument data while others from the same plugin do**, try
+   `:RATelemetry rescan` first; `:RATelemetrySetupAll` (or `Full`) after using
+   the feature whose module loaded late also works, and the
    newly-loaded functions join the wrap.
 4. `start()` — `:RATelemetrySetupAll` uses each plugin's own already
    -configured `profile_args`/`timing` (for this config, `profile_args =
@@ -972,10 +973,11 @@ nearly empty namespace. `wrap_at` overrides it per target:
 | `"setup"`    | immediately, only right for an already-loaded target      |
 | `"manual"`   | never automatically; `:RATelemetry setup\|full <ns>` only |
 
-**The same blind spot every wrap has:** a module first required *after* the
-wrap ran (a keymap handler pulled in on first press) stays unwrapped until
-something re-wraps. `:RATelemetry setup <ns>` is that something, callable
-any time — see point 3 above.
+**The same blind spot every wrap has, closed the same way:** a module first
+required *after* the wrap ran (a keymap handler pulled in on first press) is
+wrapped at the next look again — after VimEnter, then in an idle moment at
+most every 30 s — or at once with `:RATelemetry rescan`, without a reset.
+With `deep = false` the target stays at its façade.
 
 Per-target options: `mains` (required), `namespace` (required), `deep`
 (default **true** here, unlike a plugin's façade-first default),

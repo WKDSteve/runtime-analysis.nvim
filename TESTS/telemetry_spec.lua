@@ -2792,6 +2792,22 @@ return function(H)
     )
     local d2, o2 = split("C:/a b/c")
     H.eq({ d2, o2 }, { "C:/a b/c", nil }, "without --only= the whole argument is the dir")
+    -- Through the real command: `--only=` arrives as a word of its own after the directory.
+    require("runtime-analysis.telemetry.command").setup()
+    local cmd_dir = tmpdir .. "-export-cmd"
+    -- The command reads the default store; point it at this spec's directory for the one call.
+    local paths_mod = require("runtime-analysis.telemetry.paths")
+    local real_dir = paths_mod.dir
+    paths_mod.dir = function()
+      return tmpdir
+    end
+    vim.cmd(("RATelemetry export-all %s --only=%s"):format(cmd_dir, disk_only_ns))
+    paths_mod.dir = real_dir
+    H.ok(
+      io.open(cmd_dir .. "/" .. store.sanitize(disk_only_ns) .. ".json", "r") ~= nil,
+      ":RATelemetry export-all <dir> --only=<ns> exports that namespace"
+    )
+    H.ok(io.open(cmd_dir .. "/" .. store.sanitize(live_ns) .. ".md", "r") == nil, "...and only it")
     local d3, o3 = split("--only=x")
     H.eq({ d3, o3 }, { nil, { "x" } }, "--only= alone: no dir (the configured one is used)")
   end
