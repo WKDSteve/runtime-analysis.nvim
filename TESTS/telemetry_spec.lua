@@ -2762,7 +2762,7 @@ return function(H)
     -- exclude: a namespace that belongs in another archive stays out, unless it is asked for by name.
     local excl_dir = tmpdir .. "-export-exclude"
     telemetry.set_export_exclude({ disk_only_ns })
-    H.eq(telemetry.export_exclude(), { disk_only_ns }, "set_export_exclude keeps the list")
+    H.same(telemetry.export_exclude(), { disk_only_ns }, "set_export_exclude keeps the list")
     local ex_written = telemetry.export_all(excl_dir, { dir = tmpdir })
     H.ok(
       not vim.tbl_contains(ex_written, excl_dir .. "/" .. store.sanitize(disk_only_ns) .. ".md"),
@@ -2774,24 +2774,24 @@ return function(H)
     )
     local only_dir = tmpdir .. "-export-only"
     local only_written = telemetry.export_all(only_dir, { dir = tmpdir, only = { disk_only_ns } })
-    H.eq(
+    H.same(
       only_written,
       { only_dir .. "/" .. store.sanitize(disk_only_ns) .. ".md" },
       "only = { excluded ns } exports it anyway: naming it is the way to put it somewhere else"
     )
     telemetry.set_export_exclude(nil)
-    H.eq(telemetry.export_exclude(), {}, "set_export_exclude(nil) clears the list")
+    H.same(telemetry.export_exclude(), {}, "set_export_exclude(nil) clears the list")
     H.ok(not pcall(telemetry.set_export_exclude, "x"), "a string instead of a list is an error")
 
     local split = require("runtime-analysis.telemetry.command")._split_only
     local d1, o1 = split("C:/a b/c --only=x,y")
-    H.eq(
+    H.same(
       { d1, o1 },
       { "C:/a b/c", { "x", "y" } },
       "--only= is split off the end, the dir may contain spaces"
     )
     local d2, o2 = split("C:/a b/c")
-    H.eq({ d2, o2 }, { "C:/a b/c", nil }, "without --only= the whole argument is the dir")
+    H.same({ d2, o2 }, { "C:/a b/c", nil }, "without --only= the whole argument is the dir")
     -- Through the real command: `--only=` arrives as a word of its own after the directory.
     require("runtime-analysis.telemetry.command").setup()
     local cmd_dir = tmpdir .. "-export-cmd"
@@ -2809,7 +2809,7 @@ return function(H)
     )
     H.ok(io.open(cmd_dir .. "/" .. store.sanitize(live_ns) .. ".md", "r") == nil, "...and only it")
     local d3, o3 = split("--only=x")
-    H.eq({ d3, o3 }, { nil, { "x" } }, "--only= alone: no dir (the configured one is used)")
+    H.same({ d3, o3 }, { nil, { "x" } }, "--only= alone: no dir (the configured one is used)")
   end
 
   -- set_retention_days: a measurement period longer than 30 days keeps its first days.
@@ -2847,7 +2847,7 @@ return function(H)
     vim.fn.mkdir(repo .. "/lua/plug", "p")
     vim.fn.writefile({ "ref: refs/heads/main" }, repo .. "/.git/HEAD")
     vim.fn.writefile({ sha }, repo .. "/.git/refs/heads/main")
-    H.eq(
+    H.same(
       telemetry.code_info(repo .. "/lua/plug"),
       { branch = "main", commit = sha },
       "code_info(): branch and commit of the repository a directory is in"
@@ -2866,7 +2866,7 @@ return function(H)
     }))
     package.loaded["fakecodeinfo"].f()
     inst.flush()
-    H.eq(
+    H.same(
       store.load_readonly(info_ns, { dir = tmpdir }).info,
       { branch = "main", commit = sha },
       "auto({ info }) carries the code state to disk"

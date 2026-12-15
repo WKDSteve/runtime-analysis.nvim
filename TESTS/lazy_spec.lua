@@ -20,7 +20,11 @@ return function(H)
   do
     local telemetry = require("runtime-analysis.telemetry")
     lazy_adapter.setup({ plugins = {}, export = { exclude = { "spec.lazy.work" } } })
-    H.eq(telemetry.export_exclude(), { "spec.lazy.work" }, "setup() opts.export.exclude is applied")
+    H.same(
+      telemetry.export_exclude(),
+      { "spec.lazy.work" },
+      "setup() opts.export.exclude is applied"
+    )
     telemetry.set_export_exclude(nil)
     lazy_adapter.setup({ plugins = {}, retention_days = 60 })
     H.eq(telemetry.retention_days(), 60, "setup() opts.retention_days is applied")
@@ -243,7 +247,7 @@ return function(H)
     H.eq(#cfg.wrapped_keys(), 1, "extra: what is loaded at the wrap")
     -- The fake config's functions live in this file, so its code state is the one of this checkout.
     local here = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
-    H.eq(
+    H.same(
       cfg.report().info,
       telemetry.code_info(here) or {},
       "extra: info is the code state of the repository its first prefix is loaded from"

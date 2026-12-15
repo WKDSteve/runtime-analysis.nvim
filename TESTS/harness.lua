@@ -14,6 +14,16 @@ function H.eq(a, b, msg)
   end
 end
 
+--- Assert deep equality (`vim.deep_equal`): `H.eq` compares tables by identity, so two equal lists fail it.
+---@param a any # actual
+---@param b any # expected
+---@param msg string|nil
+function H.same(a, b, msg)
+  if not vim.deep_equal(a, b) then
+    error(("FAIL %s: expected %s, got %s"):format(msg or "", vim.inspect(b), vim.inspect(a)), 2)
+  end
+end
+
 --- Assert a truthy value.
 ---@param v any
 ---@param msg string|nil
