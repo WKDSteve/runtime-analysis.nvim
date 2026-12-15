@@ -917,10 +917,12 @@ For every target that is loaded right now:
    equivalent of `:DocMap full`'s LuaLS enrichment — more expensive,
    invoked on request rather than left on by default.
 
-Only targets currently *loaded* are candidates — nothing here can wrap a
+Only targets currently *loaded* are re-wrapped — nothing here can wrap a
 module that has not `require`d yet; a not-yet-loaded plugin is still picked
 up the normal way (`telemetry.lazy`'s own `User LazyLoad` autocmd) once it
-does load. `lib.nvim`'s own telemetry aggregate (`opts.telemetry.lib_nvim`)
+does load. Its data on disk is reset with the rest, though (after the same
+backup), so it does not carry its old counts into the new period; the
+summary counts these as "reset N not loaded yet". `lib.nvim`'s own telemetry aggregate (`opts.telemetry.lib_nvim`)
 is deliberately out of scope — it wraps through
 `lib.strategies.telemetry_wrap`, a different mechanism than the
 `wrap_loaded()` re-scan every other candidate here goes through.

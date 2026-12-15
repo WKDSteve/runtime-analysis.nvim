@@ -772,11 +772,19 @@ local function do_setup_all(full, namespace)
 
   local lazy_adapter = require("runtime-analysis.telemetry.lazy")
   local candidates = lazy_adapter.candidates()
+  -- Configured but not loaded: `setup_all.run()` resets their data too. Only the ones with data matter here.
+  local dormant = vim.tbl_filter(function(d)
+    local data = mod.load(d.namespace, d.dir and { dir = d.dir } or nil)
+    return data ~= nil and next(data.functions or {}) ~= nil
+  end, lazy_adapter.dormant())
   if namespace and namespace ~= "" then
     candidates = vim.tbl_filter(function(c)
       return c.namespace == namespace
     end, candidates)
-    if #candidates == 0 then
+    dormant = vim.tbl_filter(function(d)
+      return d.namespace == namespace
+    end, dormant)
+    if #candidates == 0 and #dormant == 0 then
       notify.warn(
         ("%q is not a configured, currently-loaded target -- nothing to set up "):format(namespace)
           .. "(see opts.telemetry.plugins / opts.telemetry.extra passed to runtime-analysis.setup())"
@@ -792,7 +800,7 @@ local function do_setup_all(full, namespace)
   -- run for anything other than "lib.nvim" has no business with it).
   local lib_inst = (full and not namespace) and mod.get("lib.nvim") or nil
 
-  if #candidates == 0 and not lib_inst then
+  if #candidates == 0 and #dormant == 0 and not lib_inst then
     notify.warn(
       "no configured plugin or extra target is loaded yet -- nothing to set up "
         .. "(see opts.telemetry.plugins / opts.telemetry.extra passed to runtime-analysis.setup())"
@@ -800,7 +808,7 @@ local function do_setup_all(full, namespace)
     return
   end
 
-  local any_existing = false
+  local any_existing = #dormant > 0
   for _, c in ipairs(candidates) do
     -- `c.settings.dir`, not `load`'s own default: a target with a custom
     -- cache directory keeps its data THERE, and checking the default
@@ -834,10 +842,13 @@ local function do_setup_all(full, namespace)
       lib_inst.start({ profile_args = true, time = true })
     end
 
-    local backed_up = 0
+    local backed_up, reset_dormant = 0, 0
     for _, r in ipairs(results) do
       if r.backed_up then
         backed_up = backed_up + 1
+      end
+      if r.dormant then
+        reset_dormant = reset_dormant + 1
       end
     end
 
@@ -845,9 +856,10 @@ local function do_setup_all(full, namespace)
     -- reader's own config, which is not a plugin and reads as a mistake if
     -- called one.
     notify.info(
-      ("set up %d target(s)%s (%s)%s"):format(
-        #results,
+      ("set up %d target(s)%s%s (%s)%s"):format(
+        #results - reset_dormant,
         lib_inst and " + lib.nvim" or "",
+        reset_dormant > 0 and (", reset %d not loaded yet"):format(reset_dormant) or "",
         full and "full: deep + arguments + timing" or "each target's own configured policy",
         backed_up > 0 and (", backed up %d with existing data to %s"):format(backed_up, backup_dir)
           or ""

@@ -40,9 +40,14 @@ return function(H)
 
   local plugin_loaded = { "someorg/setupall-loaded.nvim" }
   local plugin_notloaded = { "someorg/setupall-notloaded.nvim" }
+  local plugin_dormant = { "someorg/setupall-dormant.nvim" }
 
   package.loaded["lazy.core.config"] = {
-    plugins = { loaded_p = plugin_loaded, notloaded_p = plugin_notloaded },
+    plugins = {
+      loaded_p = plugin_loaded,
+      notloaded_p = plugin_notloaded,
+      dormant_p = plugin_dormant,
+    },
   }
   package.loaded["lazy.core.loader"] = {
     get_main = function(plugin)
@@ -50,6 +55,8 @@ return function(H)
         return "fakesetupall_loaded"
       elseif plugin == plugin_notloaded then
         return "fakesetupall_notloaded"
+      elseif plugin == plugin_dormant then
+        return "fakesetupall_dormant"
       end
       return nil
     end,
@@ -57,6 +64,8 @@ return function(H)
 
   local ns_loaded = ns("loaded")
   local ns_notloaded = ns("notloaded")
+  local ns_dormant = ns("dormant")
+  package.loaded["fakesetupall_dormant"] = nil
 
   -- setup() itself catch-up-wraps ns_loaded immediately (fakesetupall_loaded
   -- is already in package.loaded) -- exactly the live-instance-already-
@@ -72,6 +81,8 @@ return function(H)
         dir = tmpdir,
       },
       ["someorg/setupall-notloaded.nvim"] = { namespace = ns_notloaded, persist = false },
+      -- Configured, not loaded, with data in its own directory: what setup_all must reset too.
+      ["someorg/setupall-dormant.nvim"] = { namespace = ns_dormant, persist = true, dir = tmpdir },
     },
     lib_nvim = false,
   })
@@ -185,6 +196,57 @@ return function(H)
 
     local after_reset = store.load_readonly(ns_loaded, { dir = tmpdir })
     eq(after_reset, nil, "run(): reset actually cleared the persisted aggregate on disk")
+  end
+
+  -- ------------------------------- a configured target that is not loaded
+  -- Nothing to wrap, but its old counts must not run into the new period: reset after the same backup.
+  do
+    local listed = {}
+    for _, d in ipairs(lazy_adapter.dormant()) do
+      listed[d.namespace] = d
+    end
+    ok(listed[ns_dormant] ~= nil, "dormant(): a configured, not-loaded plugin is listed")
+    ok(listed[ns_notloaded] ~= nil, "dormant(): ...every one of them")
+    eq(listed[ns_loaded], nil, "dormant(): a loaded plugin is not")
+    eq(listed[ns_dormant].dir, tmpdir, "dormant(): carries the target's own cache directory")
+
+    local data = store.empty()
+    data.functions["old.f"] = { calls = 11 }
+    store.save(ns_dormant, data, { dir = tmpdir })
+
+    local results = setup_all.run({ backup_dir = backup_dir })
+    local mine
+    for _, r in ipairs(results) do
+      if r.namespace == ns_dormant then
+        mine = r
+      end
+    end
+    ok(mine ~= nil, "run(): the not-loaded target with data is in the results")
+    eq(mine.dormant, true, "run(): ...marked dormant")
+    eq(mine.had_data, true, "run(): ...with had_data")
+    ok(type(mine.backed_up) == "string", "run(): ...and backed up first")
+    local fd = assert(io.open(mine.backed_up, "r"))
+    local decoded = vim.json.decode(fd:read("*a"))
+    fd:close()
+    eq(
+      decoded.data.functions["old.f"].calls,
+      11,
+      "backup of the dormant target: the real old count"
+    )
+    eq(
+      store.load_readonly(ns_dormant, { dir = tmpdir }),
+      nil,
+      "run(): the dormant target's data is gone from disk"
+    )
+    eq(telemetry.get(ns_dormant), nil, "run(): nothing was started for it (it is not loaded)")
+
+    local none
+    for _, r in ipairs(setup_all.run({})) do
+      if r.namespace == ns_notloaded then
+        none = r
+      end
+    end
+    eq(none, nil, "run(): a not-loaded target without data is not in the results")
   end
 
   -- --------------------------------------------------- full forces args on

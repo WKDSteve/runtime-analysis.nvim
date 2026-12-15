@@ -568,4 +568,52 @@ function M.candidates()
   return out
 end
 
+---Every configured target (`opts.plugins` and `opts.extra`) that `M.candidates()` leaves out because it is not
+---loaded right now, by namespace. `setup_all` resets their data too: a plugin that loads only later in the session
+---would otherwise carry its old counts into a measurement period that is meant to start from zero.
+---
+---Needs no lazy.nvim: a plugin's namespace and cache directory are in its own settings.
+---@return RA.Telemetry.DormantTarget[]
+function M.dormant()
+  if not configured then
+    return {}
+  end
+
+  local loaded = {}
+  for _, c in ipairs(M.candidates()) do
+    loaded[c.namespace] = true
+  end
+
+  local out, seen = {}, {}
+  ---@param namespace any
+  ---@param dir any
+  local function add(namespace, dir)
+    if
+      type(namespace) == "string"
+      and namespace ~= ""
+      and not loaded[namespace]
+      and not seen[namespace]
+    then
+      seen[namespace] = true
+      out[#out + 1] = { namespace = namespace, dir = type(dir) == "string" and dir or nil }
+    end
+  end
+
+  for _, settings in pairs(configured.plugins or {}) do
+    if type(settings) == "table" then
+      add(settings.namespace, settings.dir)
+    end
+  end
+  for _, target in ipairs(configured.extra or {}) do
+    if type(target) == "table" then
+      add(target.namespace, target.dir)
+    end
+  end
+
+  table.sort(out, function(a, b)
+    return a.namespace < b.namespace
+  end)
+  return out
+end
+
 return M

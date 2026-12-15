@@ -207,7 +207,7 @@ Module: [`lua/runtime-analysis/loaded.lua`](../lua/runtime-analysis/loaded.lua).
 | `:RATelemetryStartAll` | standalone alias for `:RATelemetry start` (bare) |
 | `:RATelemetryStopAll` | standalone alias for `:RATelemetry stop` (bare) |
 | `:RATelemetryResetAll` | standalone alias for `:RATelemetry reset` (bare) — same backup prompt |
-| `:RATelemetrySetupAll` | bare form of `:RATelemetry setup`: for every target `opts.telemetry.plugins`/`opts.telemetry.extra` configures that is currently loaded — back up existing data (prompted once for a directory, only if anything exists), reset, re-wrap (picks up any submodule loaded after the first wrap), start with that target's own configured `profile_args`/`timing`. See [`commands.md`](commands.md). |
+| `:RATelemetrySetupAll` | bare form of `:RATelemetry setup`: for every target `opts.telemetry.plugins`/`opts.telemetry.extra` configures that is currently loaded — back up existing data (prompted once for a directory, only if anything exists), reset, re-wrap (picks up any submodule loaded after the first wrap), start with that target's own configured `profile_args`/`timing`. A configured target that is not loaded yet has its data backed up and reset too, and starts fresh when it loads. See [`commands.md`](commands.md). |
 | `:RATelemetrySetupAllFull` | bare form of `:RATelemetry full` — same as `:RATelemetrySetupAll`, forcing `profile_args`/`timing` on for every target regardless of its own configured policy |
 
 `<Tab>` after `start `/`stop `/`reset `/`open `/`compare ` completes

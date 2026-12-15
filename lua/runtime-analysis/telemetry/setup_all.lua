@@ -166,6 +166,35 @@ function M.run(run_opts)
     end
   end
 
+  -- Configured targets that are not loaded: nothing to wrap, but their data is reset too (after the same backup),
+  -- or a plugin loaded only later this session would start the new period with its old counts. It starts fresh when
+  -- it loads, through the ordinary `User LazyLoad` path and its own policy.
+  local store = require("runtime-analysis.telemetry.store")
+  for _, target in ipairs(lazy_adapter.dormant()) do
+    if not run_opts.namespace or target.namespace == run_opts.namespace then
+      local cache_opts = target.dir and { dir = target.dir } or nil
+      local existing = telemetry.load(target.namespace, cache_opts)
+      if existing ~= nil and next(existing.functions or {}) ~= nil then
+        local backed_up
+        if run_opts.backup_dir then
+          backed_up = M.write_backup(run_opts.backup_dir, target.namespace, existing)
+        end
+        local live = telemetry.get(target.namespace)
+        if live then
+          live.reset()
+        else
+          store.clear(target.namespace, cache_opts)
+        end
+        results[#results + 1] = {
+          namespace = target.namespace,
+          had_data = true,
+          backed_up = backed_up,
+          dormant = true,
+        }
+      end
+    end
+  end
+
   if run_opts.on_done then
     run_opts.on_done(results)
   end
