@@ -34,7 +34,7 @@ local M = {}
 ---field of this one.
 ---@param module_id string A real Lua require() path, e.g. "runtime-analysis.telemetry".
 ---@return table<string, true>? keys `nil` when nothing is loaded at
----`package.loaded[module_id]` at all — a real table with fewer entries
+---`package.loaded[module_id]` at all (a module returning a function is loaded: empty set) — a real table with fewer entries
 ---(possibly zero) is a different, meaningful answer: loaded, but nothing
 ---function-shaped survived (an aggregate of pure data, say).
 function M.functions(module_id)
@@ -42,10 +42,14 @@ function M.functions(module_id)
     return nil
   end
   local mod = package.loaded[module_id]
-  if type(mod) ~= "table" then
+  if mod == nil then
     return nil
   end
   local out = {}
+  -- A module may return a function (or `true` when it returns nothing): it is loaded, with no fields to list.
+  if type(mod) ~= "table" then
+    return out
+  end
   for k, v in pairs(mod) do
     if type(k) == "string" and type(v) == "function" then
       out[k] = true

@@ -76,6 +76,27 @@ return function(H)
     package.loaded["__loaded_spec_data_only"] = nil
   end
 
+  -- A module that returns a function (many lib.nvim modules do) is loaded: an empty set, and the snapshot records it.
+  do
+    package.loaded["__loaded_spec_fn.sub"] = function() end
+    local fns = loaded.functions("__loaded_spec_fn.sub")
+    ok(
+      fns ~= nil and next(fns) == nil,
+      "functions: a function-valued module is loaded, with no fields"
+    )
+    local name = "fn-module"
+    ok(
+      loaded.snapshot("__loaded_spec_fn", name) ~= nil,
+      "snapshot: a function-valued module counts as loaded"
+    )
+    local snap = loaded.load_snapshot("__loaded_spec_fn", name)
+    ok(
+      snap ~= nil and snap.modules["__loaded_spec_fn.sub"] ~= nil,
+      "snapshot: the function-valued module is recorded"
+    )
+    package.loaded["__loaded_spec_fn.sub"] = nil
+  end
+
   -- A bogus module_id: no error, same "not loaded" answer.
   do
     eq(loaded.functions(""), nil, "functions: empty string is not a module id")
