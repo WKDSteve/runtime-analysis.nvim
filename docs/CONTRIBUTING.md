@@ -110,16 +110,12 @@ The specs run on [testing.nvim](https://github.com/WKDSteve/testing.nvim)
 The script finds testing.nvim and lib.nvim via `$TESTING_NVIM_DIR` /
 `$LIB_NVIM_DIR`, `.deps/<name>`, a sibling checkout or the plugin manager's
 install, and exits 1 when one is missing. A lib.nvim checkout must be recent
-enough to contain `lib.nvim.fs.write.atomic`. `TESTS/run.lua` is kept as the
-manifest of the spec order and as a runner-free fallback
-(`nvim --headless -u NONE -l TESTS/run.lua`).
+enough to contain `lib.nvim.fs.write.atomic`. The specs are discovered by
+their `_spec.lua` suffix and run in discovery order (sorted by path).
 
 No spec run touches your real `stdpath("state")` / `stdpath("cache")` (where
 the telemetry store lives): testing.nvim gives every spec file a child editor
-with its own stdpaths, and `TESTS/run.lua` first points `$XDG_STATE_HOME` /
-`$XDG_CACHE_HOME` at a throwaway folder in its temp directory
-(`TESTS/isolate_state.lua`) and prints both paths. `RA_RUN_SPECS=a_spec.lua,b_spec.lua`
-limits `TESTS/run.lua` to those manifest entries.
+with its own stdpaths (`TESTS/isolate_state_spec.lua` checks it).
 
 Exit 0 is a pass. [GitHub Actions](../.github/workflows/ci.yml) runs it plus
 luacheck, regenerates the module map, and force-pushes `ci-verified` to the

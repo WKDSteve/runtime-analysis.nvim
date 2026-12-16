@@ -31,12 +31,11 @@
 -- to answer that cold, so promising it here would be a lie the CLI could
 -- not back up.
 
--- Make the repo importable, and find lib.nvim — the same three-candidate
--- search `TESTS/run.lua` uses (CI's `.deps/lib.nvim` checkout, a local
--- sibling checkout, or an already-active plugin manager), duplicated rather
--- than shared: this is a second, independent entry point, and the block is
--- small enough that a shared helper module would cost more indirection than
--- it saves for two call sites.
+-- Make the repo importable, and find lib.nvim in three places (CI's
+-- `.deps/lib.nvim` checkout, a local sibling checkout, or an already-active
+-- plugin manager). The block stays here rather than in a shared helper: this
+-- is an independent entry point, and the block is small enough that a helper
+-- module would cost more indirection than it saves.
 vim.opt.rtp:append(vim.fn.getcwd())
 
 local function add_lib_nvim()
