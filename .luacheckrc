@@ -34,3 +34,6 @@ exclude_files = {
   -- Gitignored dependency checkouts (lib.nvim, ...): their code is not this repo's to lint.
   ".deps/**",
 }
+
+-- The specs under TESTS/ are busted style (`describe`/`it`).
+files["TESTS/"] = { std = "+busted" }
