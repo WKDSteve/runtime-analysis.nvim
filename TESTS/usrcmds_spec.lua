@@ -253,6 +253,41 @@ return function(H)
     race_server:close()
   end
 
+  -- A request that cannot connect: curl's message ends in a newline, which a buffer line may not hold. The
+  -- response window shows it as one line; the send must not raise inside nvim_buf_set_lines.
+  do
+    local dead = vim.uv.new_tcp()
+    dead:bind("127.0.0.1", 0)
+    local dead_port = dead:getsockname().port
+    dead:close()
+    local fail_buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(
+      fail_buf,
+      0,
+      -1,
+      false,
+      { ("GET http://127.0.0.1:%d/nothing"):format(dead_port), "" }
+    )
+    vim.api.nvim_win_set_buf(winid, fail_buf)
+    vim.api.nvim_win_set_cursor(winid, { 1, 0 })
+    local orig_err = vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function() end
+    vim.cmd("RA send")
+    local shown = {}
+    vim.wait(10000, function()
+      local b = vim.fn.bufnr("runtime-analysis://response")
+      shown = b ~= -1 and vim.api.nvim_buf_get_lines(b, 0, -1, false) or {}
+      return (shown[1] or ""):find("curl", 1, true) ~= nil
+    end, 20)
+    vim.notify = orig_err
+    ok(
+      (shown[1] or ""):find("curl: (7)", 1, true) ~= nil,
+      "usrcmds: a refused connection shows curl's message"
+    )
+    eq(#shown, 1, "usrcmds: the message is one line, its trailing newline dropped")
+  end
+
   -- :RA cancel: discards the in-flight request's eventual result, shows a
   -- cancelled message immediately, and a late, already-cancelled response
   -- must never overwrite that message when it finally arrives.

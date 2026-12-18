@@ -536,7 +536,12 @@ local function send_current_buffer(ra, asked_block)
         handle:cancel("failed")
       end
       notify.error(run_err)
-      view.show({ ("✗ %s"):format(run_err) }, { split = ra.opts.split })
+      -- curl's own message ends in a newline ("curl: (7) Failed to connect ...\n"): a buffer line may
+      -- not hold one, so split it (and drop the trailing one) instead of failing inside set_lines.
+      view.show(
+        vim.split(("✗ %s"):format(vim.trim(run_err)), "\n", { plain = true }),
+        { split = ra.opts.split }
+      )
       check_assertion(expect, expect_line, source_bufnr, nil)
       return
     end
