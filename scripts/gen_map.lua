@@ -95,9 +95,14 @@ end
 -- (docmap.nvim's core/external_repos.lua header). Without `local_path` the map
 -- is the same bytes everywhere, and `--check` can be a pipeline step.
 local siblings = {
-  ["lib.nvim"] = { repo = "WKDSteve/lib.nvim", name = "lib.nvim" },
+  -- `dir_modules`: the modules that are `<name>/init.lua` there, declared because no checkout is named (`local_path`)
+  ["lib.nvim"] = {
+    repo = "WKDSteve/lib.nvim",
+    name = "lib.nvim",
+    dir_modules = { "lib.nvim.bindings.autocmd", "lib.nvim.bindings.usercmd" },
+  },
   docmap = { repo = "WKDSteve/docmap.nvim", name = "docmap.nvim" },
-  mdview = { repo = "WKDSteve/mdview.nvim", name = "mdview.nvim" },
+  mdview = { repo = "WKDSteve/mdview.nvim", name = "mdview.nvim", dir_modules = { "mdview" } },
   ["docmap-desktop"] = { repo = "WKDSteve/docmap-desktop", name = "docmap-desktop" },
 }
 
