@@ -2,10 +2,10 @@
 --- Executes a parsed request via `lib.nvim.net.curl` and formats the result
 --- into plain lines for `view.lua` to display.
 ---
---- Two entry points over one formatter (`format_response`, so the two can
---- never drift): `M.run` blocks via `fetch_raw_blocking`; `M.run_async` is
---- the non-blocking twin `:RA send` uses, with its callback guaranteed to
---- run outside Neovim's fast event context. Pending-request tracking and
+--- One entry point, `M.run_async`: what `:RA send` uses, non-blocking, with its
+--- callback guaranteed to run outside Neovim's fast event context. (A blocking
+--- twin existed once; nothing called it and a caller would have frozen the editor
+--- until the curl timeout.) Pending-request tracking and
 --- `:RA cancel` live in `bindings/usrcmds.lua`, not here — this module has
 --- no request state machine of its own.
 ---
@@ -134,36 +134,10 @@ local function format_response(resp, duration_ms)
     }
 end
 
----Run `request` and return response lines ready for `view.lua`, or an error
----string when curl itself failed (unreachable host, timeout) — a different
----failure shape from a real-but-unwelcome HTTP status, which is not an
----error at all: a 404 is a real answer, and is rendered as one.
----@param request { method: string, url: string, headers: table<string, string>, body: string? }
----@return string[]? lines
----@return string? err
----@return RA.Runner.Meta meta Always set: on a curl failure it carries `duration_ms` only
-function M.run(request)
-  local start = uv.hrtime()
-  local ok, resp = curl.fetch_raw_blocking(request.url, {
-    method = request.method,
-    headers = request.headers,
-    body = request.body,
-  })
-
-  if not ok then
-    -- `resp` is the error string in this branch — `fetch_raw_blocking`'s
-    -- own contract, the same one `fetch_json_blocking` already has. The cast
-    -- is that contract, stated where the reader is instead of only in prose.
-    ---@cast resp string
-    return nil, resp, { duration_ms = elapsed_ms(start) }
-  end
-
-  ---@cast resp Lib.Net.Curl.RawResponse
-  local lines, meta = format_response(resp, elapsed_ms(start))
-  return lines, nil, meta
-end
-
----The non-blocking twin of `M.run`. `cb` always runs
+---Run `request` without blocking and hand response lines ready for `view.lua` to `cb`,
+---or an error string when curl itself failed (unreachable host, timeout): a different
+---failure shape from a real-but-unwelcome HTTP status, which is not an error at all, a
+---404 is a real answer and is rendered as one. `cb` always runs
 ---through `vim.schedule` — `lib.nvim.net.curl.fetch_raw`'s own completion
 ---callback fires in a **fast event context** (verified: a bare
 ---`nvim_create_buf` call inside it raises `E5560`), so every caller of this
@@ -196,7 +170,7 @@ function M.run_async(request, cb)
     vim.schedule(function()
       if not ok then
         -- `resp` is the error string in this branch too, same contract
-        -- `fetch_raw_blocking` documents.
+        -- `fetch_raw` documents.
         ---@cast resp string
         cb(nil, resp, { duration_ms = duration_ms })
         return

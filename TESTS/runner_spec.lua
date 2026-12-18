@@ -6,8 +6,8 @@
 --
 -- Same hermetic pattern lib.nvim's own TESTS/curl_spec.lua uses: a
 -- tiny `vim.uv` TCP server answers with a hand-crafted raw HTTP response,
--- so this exercises the real `lib.nvim.net.curl.fetch_raw_blocking` call
--- underneath `runner.run` against real sockets, no external test
+-- so this exercises the real `lib.nvim.net.curl.fetch_raw` call
+-- underneath `runner.run_async` against real sockets, no external test
 -- dependency and no mock standing in for curl's own behavior.
 
 return function(H)
@@ -21,6 +21,25 @@ return function(H)
   end
   local runner = require("runtime-analysis.runner")
   local uv = vim.uv or vim.loop
+
+  ---Spec helper: run_async, waited for. The blocking `runner.run` is gone (nothing in
+  ---the plugin blocked the editor on a request any more); the formatting cases below
+  ---still want a plain return value.
+  ---@param request table
+  ---@return string[]? lines
+  ---@return string? err
+  ---@return RA.Runner.Meta? meta
+  local function run_sync(request)
+    local done, lines, err, meta = false, nil, nil, nil
+    runner.run_async(request, function(l, e, m)
+      done, lines, err, meta = true, l, e, m
+    end)
+    vim.wait(2000, function()
+      return done
+    end, 10)
+    ok(done, "run_async: the callback fired within 2 s")
+    return lines, err, meta
+  end
 
   ---@param response string
   ---@return integer port
@@ -54,33 +73,33 @@ return function(H)
       '{"ok":true}',
     }, "\r\n"))
 
-    local lines, err, meta = runner.run({
+    local lines, err, meta = run_sync({
       method = "GET",
       url = ("http://127.0.0.1:%d/"):format(port),
       headers = {},
     })
-    eq(err, nil, "runner.run: no error on a real 200")
+    eq(err, nil, "runner.run_async: no error on a real 200")
     lines = assert(lines)
-    eq(lines[1], "200 OK", "runner.run: first line is the real status")
-    eq(lines[2], "content-type: application/json", "runner.run: headers next, lowercased")
-    eq(lines[3], "", "runner.run: a blank line separates headers from body")
+    eq(lines[1], "200 OK", "runner.run_async: first line is the real status")
+    eq(lines[2], "content-type: application/json", "runner.run_async: headers next, lowercased")
+    eq(lines[3], "", "runner.run_async: a blank line separates headers from body")
     eq(
       table.concat(lines, "|", 4, #lines),
       '{|  "ok": true|}',
-      "runner.run: a json content-type body is pretty-printed, not shown compact"
+      "runner.run_async: a json content-type body is pretty-printed, not shown compact"
     )
-    ok(meta ~= nil, "runner.run: meta is returned alongside lines")
-    eq(meta.body_start, 4, "runner.run: meta.body_start points at the first body line")
-    eq(meta.is_json, true, "runner.run: meta.is_json true for a real json body")
+    ok(meta ~= nil, "runner.run_async: meta is returned alongside lines")
+    eq(meta.body_start, 4, "runner.run_async: meta.body_start points at the first body line")
+    eq(meta.is_json, true, "runner.run_async: meta.is_json true for a real json body")
     ok(
       type(meta.duration_ms) == "number" and meta.duration_ms >= 0,
-      "runner.run: meta.duration_ms is measured"
+      "runner.run_async: meta.duration_ms is measured"
     )
-    eq(meta.bytes, #'{"ok":true}', "runner.run: meta.bytes is the body size")
+    eq(meta.bytes, #'{"ok":true}', "runner.run_async: meta.bytes is the body size")
     same(
       meta.shape,
       { type = "object", keys = { ok = "boolean" }, content_type = "application/json" },
-      "runner.run: meta.shape is the answer's shape, not its content"
+      "runner.run_async: meta.shape is the answer's shape, not its content"
     )
 
     server:close()
@@ -97,16 +116,16 @@ return function(H)
       "not actually json",
     }, "\r\n"))
 
-    local lines, _, meta = runner.run({
+    local lines, _, meta = run_sync({
       method = "GET",
       url = ("http://127.0.0.1:%d/"):format(port),
     })
-    eq(lines[4], "not actually json", "runner.run: malformed json falls back to the raw body")
-    eq(meta.is_json, false, "runner.run: meta.is_json false when decoding failed")
+    eq(lines[4], "not actually json", "runner.run_async: malformed json falls back to the raw body")
+    eq(meta.is_json, false, "runner.run_async: meta.is_json false when decoding failed")
     same(
       meta.shape,
       { content_type = "application/json" },
-      "runner.run: a body that does not decode keeps the media type only"
+      "runner.run_async: a body that does not decode keeps the media type only"
     )
 
     server:close()
@@ -125,20 +144,19 @@ return function(H)
       "body",
     }, "\r\n"))
 
-    local lines, _, meta =
-      runner.run({ method = "GET", url = ("http://127.0.0.1:%d/"):format(port) })
+    local lines, _, meta = run_sync({ method = "GET", url = ("http://127.0.0.1:%d/"):format(port) })
     ok(
       lines[2]:match("^a%-header") ~= nil,
-      "runner.run: headers sorted by name, not left in arrival order"
+      "runner.run_async: headers sorted by name, not left in arrival order"
     )
-    eq(lines[3]:match("^z%-header"), "z-header", "runner.run: ... the other one comes second")
-    eq(lines[5], "body", "runner.run: body verbatim with no Content-Type header at all")
-    eq(meta.is_json, false, "runner.run: meta.is_json false with no Content-Type header")
+    eq(lines[3]:match("^z%-header"), "z-header", "runner.run_async: ... the other one comes second")
+    eq(lines[5], "body", "runner.run_async: body verbatim with no Content-Type header at all")
+    eq(meta.is_json, false, "runner.run_async: meta.is_json false with no Content-Type header")
 
     server:close()
   end
 
-  -- An unreachable target: runner.run must report the error, not raise.
+  -- An unreachable target: run_async must report the error, not raise.
   do
     local port, server = start_server("")
     server:close()
@@ -146,16 +164,15 @@ return function(H)
       return false
     end, 10)
 
-    local lines, err = runner.run({
+    local lines, err = run_sync({
       method = "GET",
       url = ("http://127.0.0.1:%d/"):format(port),
     })
-    eq(lines, nil, "runner.run: no lines when curl itself failed")
-    ok(type(err) == "string", "runner.run: ... a real error string instead")
+    eq(lines, nil, "runner.run_async: no lines when curl itself failed")
+    ok(type(err) == "string", "runner.run_async: ... a real error string instead")
   end
 
-  -- runner.run_async — same formatting as runner.run,
-  -- reached non-blockingly, with a callback guaranteed to run outside the
+  -- runner.run_async — reached non-blockingly, with a callback guaranteed to run outside the
   -- fast-event context `lib.nvim.net.curl.fetch_raw`'s own callback fires
   -- in (verified once, in `bindings/usrcmds.lua`'s own doc-comment; checked
   -- again here directly rather than trusted).
@@ -185,7 +202,7 @@ return function(H)
     end)
 
     -- Genuinely non-blocking: the call above must have returned before the
-    -- callback fired — otherwise this is `runner.run` with extra steps.
+    -- callback fired — otherwise this is a blocking call with extra steps.
     eq(called, false, "runner.run_async: does not call back synchronously")
 
     vim.wait(1000, function()
@@ -194,11 +211,11 @@ return function(H)
 
     ok(called, "runner.run_async: the callback eventually fires")
     eq(got_err, nil, "runner.run_async: no error on a real 201")
-    eq(got_lines[1], "201 Created", "runner.run_async: same formatting as runner.run")
+    eq(got_lines[1], "201 Created", "runner.run_async: same formatting as the formatter's own")
     eq(
       table.concat(got_lines, "|", 4, #got_lines),
       '{|  "id": 1|}',
-      "runner.run_async: json body pretty-printed, same as the blocking path"
+      "runner.run_async: json body pretty-printed"
     )
     eq(got_meta.is_json, true, "runner.run_async: meta reported the same way too")
 
