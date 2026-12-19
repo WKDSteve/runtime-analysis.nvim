@@ -214,6 +214,38 @@ local function module_dir(main)
   return nil
 end
 
+---The checkout directory of an `extra` target: the first directory `module_dir` finds for one of its loaded
+---prefixes, then for the submodules of them (a prefix such as `config` is often a table with no function of its
+---own, and then only its `config.*` modules say where the code is).
+---@internal
+---@param mains string[]  # the loaded prefixes of the target
+---@return string|nil
+local function target_dir(mains)
+  for _, main in ipairs(mains) do
+    local dir = module_dir(main)
+    if dir then
+      return dir
+    end
+  end
+  local subs = {}
+  for name in pairs(package.loaded) do
+    for _, main in ipairs(mains) do
+      if type(name) == "string" and name:sub(1, #main + 1) == main .. "." then
+        subs[#subs + 1] = name
+        break
+      end
+    end
+  end
+  table.sort(subs)
+  for _, name in ipairs(subs) do
+    local dir = module_dir(name)
+    if dir then
+      return dir
+    end
+  end
+  return nil
+end
+
 ---Wrap and start one `extra` target across every prefix of it that is loaded.
 ---
 ---Deliberately NOT `telemetry.auto()`, which the `plugins` path uses: that
@@ -237,7 +269,7 @@ local function wrap_extra(target)
       namespace = target.namespace,
       persist = target.persist,
       dir = target.dir,
-      info = telemetry.code_info(module_dir(mains[1])),
+      info = telemetry.code_info(target_dir(mains)),
     })
 
   for _, main in ipairs(mains) do

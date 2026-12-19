@@ -225,6 +225,36 @@ return function(H)
     end
   end
 
+  -- A prefix that is a table without a function of its own (a config's `config`) must not leave `info` empty:
+  -- the code state comes from the next prefix or a submodule that has functions.
+  do
+    local here = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
+    local ns_bare = ns("extra-bare-prefix")
+    package.loaded["fakebare"] = { name = "bare" }
+    package.loaded["fakebare.mod"] = { f = function() end }
+    lazy_adapter.setup({
+      plugins = {},
+      lib_nvim = false,
+      extra = {
+        { namespace = ns_bare, mains = { "fakebare" }, persist = false, wrap_at = "setup" },
+      },
+    })
+    local bare = assert(telemetry.get(ns_bare))
+    H.ok(
+      telemetry.code_info(here) ~= nil and next(bare.report().info or {}) ~= nil,
+      "extra: info is set although the first prefix holds no function"
+    )
+    H.same(
+      bare.report().info,
+      telemetry.code_info(here),
+      "extra: ...and it is the code state of its submodule"
+    )
+    bare.stop()
+    bare.unwrap()
+    package.loaded["fakebare"] = nil
+    package.loaded["fakebare.mod"] = nil
+  end
+
   -- An `extra` target (the reader's config) gets the same look: modules it requires later, and a
   -- prefix of it that was not loaded at all at the first wrap.
   do
