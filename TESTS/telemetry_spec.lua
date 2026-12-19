@@ -2730,6 +2730,53 @@ return function(H)
       "...and carries the raw aggregate, not the rendered report"
     )
 
+    -- manifest.json: one overview of the whole export, so an inventory reads instead of guesses.
+    do
+      local mf = io.open(export_dir .. "/manifest.json", "r")
+      H.ok(mf ~= nil, "export_all writes manifest.json into the target directory")
+      local manifest = vim.json.decode(mf:read("*a"))
+      mf:close()
+      H.eq(manifest.host, vim.uv.os_gethostname(), "manifest: host")
+      H.ok(type(manifest.exported_at) == "number", "manifest: export time")
+      H.eq(manifest.retention_days, telemetry.retention_days(), "manifest: retention_days")
+      local entry
+      for _, n in ipairs(manifest.namespaces) do
+        if n.namespace == disk_only_ns then
+          entry = n
+        end
+      end
+      H.ok(entry ~= nil, "manifest: lists the exported namespace")
+      H.eq(entry.started_at, data.started_at, "manifest: collection start")
+      H.eq(entry.sessions, 0, "manifest: sessions")
+      H.eq(entry.functions, 1, "manifest: function count")
+
+      -- A left-out namespace stands in the manifest with its reason; its data does not.
+      local skip_dir = tmpdir .. "-export-skip"
+      telemetry.export_all(skip_dir, { dir = tmpdir, exclude = { disk_only_ns }, only = nil })
+      local sf = io.open(skip_dir .. "/manifest.json", "r")
+      H.ok(sf ~= nil, "manifest written for an export with exclusions")
+      local skipped_manifest = vim.json.decode(sf:read("*a"))
+      sf:close()
+      local reason
+      for _, k in ipairs(skipped_manifest.skipped) do
+        if k.namespace == disk_only_ns then
+          reason = k.reason
+        end
+      end
+      H.ok(
+        reason ~= nil and reason:find("export.exclude", 1, true) ~= nil,
+        "manifest: skipped namespace with its reason"
+      )
+      for _, n in ipairs(skipped_manifest.namespaces) do
+        H.ok(n.namespace ~= disk_only_ns, "manifest: an excluded namespace has no data entry")
+      end
+      H.eq(
+        vim.fn.filereadable(skip_dir .. "/" .. store.sanitize(disk_only_ns) .. ".json"),
+        0,
+        "...nor a file"
+      )
+    end
+
     -- A live instance's calls still in memory reach the export: export_all flushes first.
     local pending_ns = ns("export_all_pending")
     local pmod = { f = function() end }

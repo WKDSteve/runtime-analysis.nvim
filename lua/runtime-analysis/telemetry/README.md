@@ -847,7 +847,7 @@ since exited, is invisible to them. `export-all` instead scans
 `stdpath("state")/runtime-analysis.nvim/telemetry/*.json` directly
 (`store.namespaces()`) and builds each namespace's report straight from
 what is on disk (`telemetry.load()` + `report.build()`, no live instance
-required), one `<namespace>.md` file per namespace into the given
+required), one `<namespace>.md` file per namespace (plus `manifest.json`: host, export time, retention, code state, per namespace collection start, sessions, function count and day range, and the namespaces left out with the reason) into the given
 directory — the way to get every instrumented plugin's report in one
 command without first loading all of them in the same session.
 

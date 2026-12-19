@@ -1570,6 +1570,63 @@ local function synth_report(namespace, data, cache_opts, report_opts)
   return report_mod.build(namespace, data, meta, report_opts)
 end
 
+---Oldest and newest day with a per-day record, as "YYYY-MM-DD" (the keys are sortable); nil for none.
+---@param days table<string, any>|nil
+---@return string|nil oldest
+---@return string|nil newest
+local function day_range(days)
+  local oldest, newest
+  for day in pairs(days or {}) do
+    if oldest == nil or day < oldest then
+      oldest = day
+    end
+    if newest == nil or day > newest then
+      newest = day
+    end
+  end
+  return oldest, newest
+end
+
+---The code state of this plugin itself (`code_info` of its repository), nil when it is not a git checkout.
+---@return { branch: string|nil, commit: string }|nil
+local function own_code_info()
+  local src = debug.getinfo(1, "S").source:gsub("^@", "")
+  -- <root>/lua/runtime-analysis/telemetry/init.lua
+  local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(src))))
+  return M.code_info(root)
+end
+
+---The overview of one export: where and when it was made, with which retention and code, and per exported namespace
+---the collection start, sessions, function count, day range and code state; namespaces left out stand there with the
+---reason, their data does not.
+---@param host string
+---@param exported { namespace: string, data: RA.Telemetry.Data }[]
+---@param skipped { namespace: string, reason: string }[]
+---@return table
+local function build_manifest(host, exported, skipped)
+  local namespaces = {}
+  for _, e in ipairs(exported) do
+    local oldest, newest = day_range(e.data.days)
+    namespaces[#namespaces + 1] = {
+      namespace = e.namespace,
+      started_at = e.data.started_at,
+      sessions = e.data.sessions,
+      functions = vim.tbl_count(e.data.functions or {}),
+      oldest_day = oldest,
+      newest_day = newest,
+      info = e.data.info,
+    }
+  end
+  return {
+    host = host,
+    exported_at = os.time(),
+    retention_days = DEFAULTS.retention_days,
+    code = own_code_info(),
+    namespaces = namespaces,
+    skipped = skipped,
+  }
+end
+
 ---Render every namespace's aggregate to its own Markdown file under
 ---`target_dir` — live this process, live a different one, or no live
 ---instance at all. `markdown_all()`'s own combined document only ever sees
@@ -1585,11 +1642,15 @@ end
 ---
 ---`opts.exclude` (else the list `set_export_exclude` configured) leaves namespaces out; `opts.only` exports just
 ---these and ignores the exclude list, which is how an excluded namespace still gets exported somewhere else.
+---
+---With the JSON files goes `manifest.json`, the overview of the whole export (see `build_manifest`), so an inventory
+---reads one file instead of guessing from commit addresses and report timestamps.
 ---@param target_dir string
 ---@param opts? { dir?: string, report_opts?: RA.Telemetry.ReportOpts, exclude?: string[], only?: string[], json?: boolean }
 ---@return string[] written  # Markdown paths written, one per exported namespace
 ---@return string[] failed   # namespaces that had data but could not be written
 ---@return string[] json_written  # the `<ns>.json` beside each Markdown file (empty with `json = false`)
+---@return string|nil manifest  # the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
 function M.export_all(target_dir, opts)
   opts = opts or {}
   local cache_opts = { dir = opts.dir or paths.dir() }
@@ -1600,9 +1661,17 @@ function M.export_all(target_dir, opts)
 
   local host = (vim.uv or vim.loop).os_gethostname()
   local written, failed, json_written = {}, {}, {}
+  local exported, skipped = {}, {}
   for _, namespace in ipairs(store.namespaces(cache_opts)) do
     local wanted = (not only or vim.tbl_contains(only, namespace))
       and not vim.tbl_contains(exclude, namespace)
+    if not wanted then
+      skipped[#skipped + 1] = {
+        namespace = namespace,
+        reason = vim.tbl_contains(exclude, namespace) and "excluded by export.exclude"
+          or "not in the --only list",
+      }
+    end
     local data = wanted and store.load_readonly(namespace, cache_opts) or nil
     if data then
       local base = target_dir .. "/" .. store.sanitize(namespace)
@@ -1622,12 +1691,21 @@ function M.export_all(target_dir, opts)
       end
       if ok then
         written[#written + 1] = base .. ".md"
+        exported[#exported + 1] = { namespace = namespace, data = data }
       else
         failed[#failed + 1] = namespace
       end
     end
   end
-  return written, failed, json_written
+
+  local manifest
+  if opts.json ~= false then
+    local encoded = require("lib.lua.json").encode(build_manifest(host, exported, skipped))
+    if encoded ~= nil and report_file.write(target_dir .. "/manifest.json", { encoded }) then
+      manifest = target_dir .. "/manifest.json"
+    end
+  end
+  return written, failed, json_written, manifest
 end
 
 ---@type string[]

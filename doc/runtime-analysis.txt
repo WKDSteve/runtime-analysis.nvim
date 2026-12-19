@@ -628,7 +628,9 @@ the rest of this plugin. Command surface: >
                                VimEnter and in idle moments)
   :RATelemetry export-all <dir> [--only=a,b]
                                <ns>.md and the raw <ns>.json per namespace
-                               found on disk into <dir> — not limited to
+                               found on disk plus a manifest.json (host, time, retention,
+                               collection start per namespace, skipped ones
+                               with reason) into <dir> — not limited to
                                this session's live instances; `export.exclude`
                                leaves namespaces out, --only= names the ones
                                to export (excluded ones included)
