@@ -65,6 +65,48 @@ local version_ok = require("lib.nvim.health").version_ok
 local telemetry_paths = require("runtime-analysis.telemetry.paths")
 local DEFAULT_TELEMETRY_CACHE_DIR = telemetry_paths.DIR
 
+---The store's own findings: backups of undecodable files (lost data) and, per namespace, since when it has been
+---collecting, so an unexpected reset stands out. Split from `check` so a spec can point it at a built store.
+---@param dir? string store root, default the real one
+function M.check_store(dir)
+  local ok_store, store = pcall(require, "runtime-analysis.telemetry.store")
+  if not ok_store then
+    return
+  end
+  local opts = dir and { dir = dir } or nil
+  local corrupt = store.corrupt_files(opts)
+  if #corrupt == 0 then
+    h_ok("no *.json.corrupt files in the store")
+  end
+  for _, c in ipairs(corrupt) do
+    h_warn(
+      ("%s (%s, %d bytes%s)"):format(
+        c.name,
+        os.date("%Y-%m-%d", c.mtime),
+        c.size,
+        c.zeros_only and ", only null bytes" or ""
+      ),
+      {
+        "A telemetry file failed to decode and was backed up here; the counts it held are gone.",
+        "Delete the backup once looked at: " .. c.path,
+      }
+    )
+  end
+  for _, row in ipairs(store.overview(opts)) do
+    if row.err then
+      h_warn(row.namespace .. ": data file unreadable (" .. tostring(row.err) .. ")")
+    else
+      h_info(
+        ("%s: collecting since %s, %d session(s)"):format(
+          row.namespace,
+          os.date("%Y-%m-%d", row.started_at),
+          row.sessions or 0
+        )
+      )
+    end
+  end
+end
+
 function M.check()
   h_start("runtime-analysis.nvim: environment")
 
@@ -161,6 +203,8 @@ function M.check()
   else
     h_info("store directory does not exist yet — created on first flush")
   end
+
+  M.check_store(DEFAULT_TELEMETRY_CACHE_DIR)
 
   h_start("runtime-analysis.nvim: request history")
 

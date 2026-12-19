@@ -16,7 +16,7 @@ flowchart LR
   nlua_runtime_analysis["runtime-analysis.nvim"]
   nlua_runtime_analysis_bindings["bindings"]
   nlua_runtime_analysis_config["configbr/smallConfiguration entry point — re-exports…/small"]
-  nlua_runtime_analysis_startup["startupbr/smallMain-loop stall detection, on one clock…/small"]
+  nlua_runtime_analysis_startup["startupbr/smallhandrolled-ok: stall measurement on a…/small"]
   nlua_runtime_analysis_telemetry["telemetrybr/smallOpt-in call counting and usage statistics…/small"]
   nlua_runtime_analysis_telemetry_renderers["renderers"]
   nlua_runtime_analysis_ui["ui"]
@@ -94,7 +94,7 @@ flowchart LR
 |---|---|---|---|
 | `bindings` |  |  |  |
 | `runtime-analysis.config` | Configuration entry point — re-exports the defaults in [`DEFAULTS.lua`](../../lua/runtime-analysis/config/DEFAULTS.lua). |  | [src](../../lua/runtime-analysis/config/init.lua) |
-| `runtime-analysis.startup` | Main-loop stall detection, on one clock with a timeline of what ran. | 14 | [src](../../lua/runtime-analysis/startup/init.lua) |
+| `runtime-analysis.startup` | handrolled-ok: stall measurement on a heartbeat (lateness of the tick), not a throttle Answers "why did Neovim freeze for half a second just now", and does it… | 14 | [src](../../lua/runtime-analysis/startup/init.lua) |
 | `runtime-analysis.telemetry` | Opt-in call counting and usage statistics for any Lua/Neovim plugin that points an instance at its own modules. | 41 | [README](../../lua/runtime-analysis/telemetry/README.md) · [src](../../lua/runtime-analysis/telemetry/init.lua) |
 | &nbsp;&nbsp;`renderers` |  |  |  |
 | `ui` |  |  |  |

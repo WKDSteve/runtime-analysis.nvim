@@ -246,6 +246,65 @@ function M.namespaces(opts)
   return out
 end
 
+---Every `*.json.corrupt` backup `cache.disk` left in the store (a file that failed to decode is copied there
+---once before anything overwrites it), with what a reader needs to judge the loss.
+---@param opts? Lib.Cache.Opts
+---@return {name: string, path: string, size: integer, mtime: integer, zeros_only: boolean}[] files  # sorted by name
+function M.corrupt_files(opts)
+  local root = (opts and opts.dir) or paths.dir()
+  local dir = root .. "/telemetry"
+  local uv = vim.uv or vim.loop
+  local handle = uv.fs_scandir(dir)
+  if not handle then
+    return {}
+  end
+  local out = {}
+  while true do
+    local name, kind = uv.fs_scandir_next(handle)
+    if not name then
+      break
+    end
+    if (kind == "file" or kind == nil) and name:match("%.json%.corrupt$") then
+      local path = dir .. "/" .. name
+      local stat = uv.fs_stat(path)
+      local f = io.open(path, "rb")
+      local body = f and f:read("*a") or ""
+      if f then
+        f:close()
+      end
+      out[#out + 1] = {
+        name = name,
+        path = path,
+        size = stat and stat.size or #body,
+        mtime = stat and stat.mtime and stat.mtime.sec or 0,
+        -- An empty file counts too: nothing in it to recover either way.
+        zeros_only = body:find("[^%z]") == nil,
+      }
+    end
+  end
+  table.sort(out, function(a, b)
+    return a.name < b.name
+  end)
+  return out
+end
+
+---Collection start and session count of every namespace in the store, read from the files themselves. A
+---namespace whose file does not decode is listed with `err` instead of numbers.
+---@param opts? Lib.Cache.Opts
+---@return {namespace: string, started_at: integer?, sessions: integer?, err: string?}[] rows  # sorted
+function M.overview(opts)
+  local rows = {}
+  for _, ns in ipairs(M.namespaces(opts)) do
+    local data, err = M.load_readonly(ns, opts)
+    if data then
+      rows[#rows + 1] = { namespace = ns, started_at = data.started_at, sessions = data.sessions }
+    else
+      rows[#rows + 1] = { namespace = ns, err = err or "unreadable" }
+    end
+  end
+  return rows
+end
+
 -- ---------------------------------------------------------------------------
 -- Named/dated snapshots.
 --

@@ -269,7 +269,8 @@ measurement in progress installs not one of them.
 for exactly what it reports (Neovim version, `curl`, required lib.nvim
 modules, live telemetry instances, this project's history entry count,
 defined environments, whether keymap/command usage tracking is running,
-cache directory, optional mdview.nvim and lib.nvim.progress).
+cache directory, every `*.json.corrupt` backup in the telemetry store with date, size and whether it holds
+only null bytes, each namespace's collection start and session count, optional mdview.nvim and lib.nvim.progress).
 
 ## Global-surface collision check
 
