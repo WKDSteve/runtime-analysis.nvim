@@ -633,7 +633,10 @@ the rest of this plugin. Command surface: >
                                with reason) into <dir> — not limited to
                                this session's live instances; `export.exclude`
                                leaves namespaces out, --only= names the ones
-                               to export (excluded ones included)
+                               to export (excluded ones included). Each
+                               <ns>.json carries `schema`, `wrapped` (keys
+                               of running instances; absent without one) and
+                               `startup` (module roots, when measured)
   :RATelemetry open [ns]       render + open externally
   :RATelemetry compare [ns] [days]  "this window vs the one before it"
   :RATelemetry startup [top]   which module a plugin's startup cost sits in

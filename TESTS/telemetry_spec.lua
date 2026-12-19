@@ -2730,6 +2730,10 @@ return function(H)
       "...and carries the raw aggregate, not the rendered report"
     )
 
+    H.eq(decoded.schema, "runtime-telemetry-export/1", "the envelope names its schema")
+    H.eq(decoded.wrapped, nil, "no running instance: no wrapped field, not an empty list")
+    H.eq(decoded.startup, nil, "no startup measurement: no startup field")
+
     -- manifest.json: one overview of the whole export, so an inventory reads instead of guesses.
     do
       local mf = io.open(export_dir .. "/manifest.json", "r")
@@ -2805,6 +2809,54 @@ return function(H)
     )
     pt.stop()
     pt.unwrap()
+
+    -- wrapped / startup: what a running instance wraps (called or not) and what its module roots cost at startup.
+    do
+      local run_ns = ns("export_all_wrapped")
+      local rmod = { called = function() end, never = function() end }
+      local rt =
+        telemetry.new({ namespace = run_ns, persist = true, dir = tmpdir, flush_interval_ms = 0 })
+      rt.wrap(rmod, "r", { module_id = "exportspec.mod" })
+      rt.start()
+      rmod.called()
+
+      local startup = require("runtime-analysis.telemetry.startup")
+      local real_report = startup.report
+      startup.report = function()
+        return {
+          roots = { { root = "exportspec", self_ms = 2.5 }, { root = "other", self_ms = 9 } },
+        }
+      end
+      local wrapped_dir = tmpdir .. "-export-wrapped"
+      local ok, err = pcall(telemetry.export_all, wrapped_dir, { dir = tmpdir, only = { run_ns } })
+      startup.report = real_report
+      H.ok(ok, tostring(err))
+
+      local wf = io.open(wrapped_dir .. "/" .. store.sanitize(run_ns) .. ".json", "r")
+      H.ok(wf ~= nil, "wrapped export written")
+      local exported = vim.json.decode(wf:read("*a"))
+      wf:close()
+      H.same(
+        exported.wrapped,
+        { "r.called", "r.never" },
+        "wrapped: every wrapped key, the never called one too"
+      )
+      H.eq(exported.data.functions["r.never"], nil, "...which the data does not know")
+      H.same(
+        exported.startup,
+        { { root = "exportspec", self_ms = 2.5 } },
+        "startup: the roots of this namespace only"
+      )
+
+      rt.stop()
+      local stopped_dir = tmpdir .. "-export-stopped"
+      telemetry.export_all(stopped_dir, { dir = tmpdir, only = { run_ns } })
+      local sf2 = io.open(stopped_dir .. "/" .. store.sanitize(run_ns) .. ".json", "r")
+      local stopped = vim.json.decode(sf2:read("*a"))
+      sf2:close()
+      H.eq(stopped.wrapped, nil, "a stopped instance is not a running one")
+      rt.unwrap()
+    end
 
     -- exclude: a namespace that belongs in another archive stays out, unless it is asked for by name.
     local excl_dir = tmpdir .. "-export-exclude"

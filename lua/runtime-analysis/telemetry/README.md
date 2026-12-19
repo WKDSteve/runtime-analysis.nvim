@@ -853,11 +853,24 @@ command without first loading all of them in the same session.
 
 Beside each report goes `<namespace>.json`: the raw aggregate exactly as the
 store holds it (per-day timing, buckets, argument fingerprints — everything the
-Markdown rounds or leaves out), wrapped as `{ namespace, exported_at, host,
-data }`. A later comparison reads these rather than parsing Markdown tables, and
+Markdown rounds or leaves out), wrapped as `{ schema, namespace, exported_at,
+host, wrapped, startup, data }`. A later comparison reads these rather than parsing Markdown tables, and
 `host` keeps two machines that export into one archive apart. Live instances of
 the running process are flushed first, so the export is not up to a flush
 interval behind.
+
+The envelope:
+
+| Field | Content |
+| --- | --- |
+| `schema` | `runtime-telemetry-export/1`, the name and version of the envelope (`data.version` is the store's own) |
+| `wrapped` | every function key the running instances of the exporting process wrap for this namespace, called or not. Absent (not `[]`) without a running instance, so a reader can tell "unknown" from "none" |
+| `startup` | `[{ root, self_ms }]` for the module roots this namespace's keys resolve to. Absent when startup attribution did not run in this session or knows none of them |
+
+Two limits of `wrapped`: an export from a session in which a plugin never loaded does not know that plugin's
+keys, and a submodule first required after wrapping is not wrapped yet. A key that is missing here is therefore
+never proof that the function does not exist. `startup` covers only modules required after
+`telemetry.startup.autostart()` ran.
 
 `telemetry.export.exclude` (a list of namespaces) keeps a namespace out of every
 `export-all` — one that belongs in a different archive, say a work vault. Naming

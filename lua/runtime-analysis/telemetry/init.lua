@@ -1627,6 +1627,60 @@ local function build_manifest(host, exported, skipped)
   }
 end
 
+---Name and version of the `<ns>.json` envelope `export_all` writes. Separate from the data's own `version`
+---(the store's layout): this one says which fields surround `data`.
+local EXPORT_SCHEMA = "runtime-telemetry-export/1"
+
+---The function keys the running instances of this process wrap for `namespace`, sorted and without duplicates.
+---nil when no running instance records into this store: a reader must be able to tell "unknown" from "none".
+---@param namespace string
+---@param dir string
+---@return string[]|nil keys
+---@return table<string, string> modules  # key -> module path the running instances resolved
+local function wrapped_of(namespace, dir)
+  local keys, modules
+  for _, inst in ipairs(instances) do
+    if inst.namespace == namespace and inst.is_running() and inst._cache_opts.dir == dir then
+      keys, modules = keys or {}, modules or {}
+      for _, key in ipairs(inst.wrapped_keys()) do
+        keys[key] = true
+      end
+      for key, path in pairs(inst.resolved_modules()) do
+        modules[key] = path
+      end
+    end
+  end
+  if not keys then
+    return nil, {}
+  end
+  local out = vim.tbl_keys(keys)
+  table.sort(out)
+  return out, modules
+end
+
+---Startup cost of the module roots this namespace's keys resolve to, or nil when startup attribution did not run in
+---this session or knows none of them. The join is the one `cost_vs_use` makes (real module paths, no name guessing).
+---@param namespace string
+---@param modules table<string, string>  # key -> module path
+---@param startup_report RA.Telemetry.Startup.Report
+---@return { root: string, self_ms: number }[]|nil
+local function startup_of(namespace, modules, startup_report)
+  local matched =
+    require("runtime-analysis.telemetry.cost_vs_use").build(namespace, modules, 0, startup_report)
+  if #matched.matched_roots == 0 then
+    return nil
+  end
+  local self_ms = {}
+  for _, r in ipairs(startup_report.roots) do
+    self_ms[r.root] = r.self_ms
+  end
+  local out = {}
+  for _, root in ipairs(matched.matched_roots) do
+    out[#out + 1] = { root = root, self_ms = self_ms[root] }
+  end
+  return out
+end
+
 ---Render every namespace's aggregate to its own Markdown file under
 ---`target_dir` — live this process, live a different one, or no live
 ---instance at all. `markdown_all()`'s own combined document only ever sees
@@ -1635,8 +1689,9 @@ end
 ---gets exported from whatever it last flushed. See `synth_report` for how a
 ---disk-only namespace's report is built.
 ---
----Beside each `<ns>.md` goes `<ns>.json`: the raw aggregate as the store holds it, wrapped with the namespace, the
----time and the host it was exported on. The Markdown is for reading; a later analysis needs the numbers the Markdown
+---Beside each `<ns>.md` goes `<ns>.json`: the raw aggregate as the store holds it, wrapped with `schema`, the
+---namespace, the time and the host it was exported on, the `wrapped` keys of this process's running instances (absent
+---without one) and the `startup` cost of the module roots the namespace resolves to (absent without a measurement). The Markdown is for reading; a later analysis needs the numbers the Markdown
 ---rounds or leaves out (per-day timing, buckets, argument fingerprints) and must be able to tell two machines apart.
 ---Live instances of this process are flushed first, so the export is not up to a flush interval behind.
 ---
@@ -1660,6 +1715,7 @@ function M.export_all(target_dir, opts)
   pcall(M.flush_all)
 
   local host = (vim.uv or vim.loop).os_gethostname()
+  local startup_report = require("runtime-analysis.telemetry.startup").report()
   local written, failed, json_written = {}, {}, {}
   local exported, skipped = {}, {}
   for _, namespace in ipairs(store.namespaces(cache_opts)) do
@@ -1678,10 +1734,15 @@ function M.export_all(target_dir, opts)
       local report = synth_report(namespace, data, cache_opts, opts.report_opts)
       local ok = report_file.write(base .. ".md", report_mod.markdown(report))
       if ok and opts.json ~= false then
+        local wrapped, live_modules = wrapped_of(namespace, cache_opts.dir)
+        local modules = vim.tbl_extend("force", {}, data.modules or {}, live_modules)
         local encoded = require("lib.lua.json").encode({
+          schema = EXPORT_SCHEMA,
           namespace = namespace,
           exported_at = os.time(),
           host = host,
+          wrapped = wrapped,
+          startup = startup_of(namespace, modules, startup_report),
           data = data,
         })
         ok = encoded ~= nil and report_file.write(base .. ".json", { encoded }) or false
