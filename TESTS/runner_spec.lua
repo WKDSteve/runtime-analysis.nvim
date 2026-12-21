@@ -22,6 +22,11 @@ return function(H)
   local runner = require("runtime-analysis.runner")
   local uv = vim.uv or vim.loop
 
+  -- How long a callback may take. It measures the machine (process start of curl, a loaded test run, up
+  -- to 2 s for a refused connection on Windows) as much as the code, so it is far above any normal answer:
+  -- `vim.wait` returns as soon as the callback fired, and only a callback that never comes costs it.
+  local CALLBACK_WAIT_MS = 30000
+
   ---Spec helper: run_async, waited for. The blocking `runner.run` is gone (nothing in
   ---the plugin blocked the editor on a request any more); the formatting cases below
   ---still want a plain return value.
@@ -34,10 +39,10 @@ return function(H)
     runner.run_async(request, function(l, e, m)
       done, lines, err, meta = true, l, e, m
     end)
-    vim.wait(2000, function()
+    vim.wait(CALLBACK_WAIT_MS, function()
       return done
     end, 10)
-    ok(done, "run_async: the callback fired within 2 s")
+    ok(done, ("run_async: the callback fired within %d ms"):format(CALLBACK_WAIT_MS))
     return lines, err, meta
   end
 
@@ -205,7 +210,7 @@ return function(H)
     -- callback fired — otherwise this is a blocking call with extra steps.
     eq(called, false, "runner.run_async: does not call back synchronously")
 
-    vim.wait(1000, function()
+    vim.wait(CALLBACK_WAIT_MS, function()
       return called
     end, 10)
 
@@ -244,9 +249,8 @@ return function(H)
 
     -- A closed local port still takes real time to report "connection
     -- refused" — measured up to ~2s on this environment (Windows' TCP
-    -- stack retries before giving up, unlike Linux's near-instant RST) —
-    -- so this waits longer than the success-path tests above need to.
-    vim.wait(5000, function()
+    -- stack retries before giving up, unlike Linux's near-instant RST).
+    vim.wait(CALLBACK_WAIT_MS, function()
       return called
     end, 20)
 
