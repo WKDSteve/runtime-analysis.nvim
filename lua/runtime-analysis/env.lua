@@ -208,13 +208,34 @@ local function find_placeholders(str)
   return out
 end
 
+---The text of an environment value. `tostring` writes a number with 14 digits (`1e+15` for an id), so a
+---number is written with as many as it takes to read back the same.
+---@internal
+---@param value string|number|boolean
+---@return string
+local function as_text(value)
+  if type(value) ~= "number" then
+    return tostring(value)
+  end
+  if value % 1 == 0 then
+    return ("%.0f"):format(value)
+  end
+  for digits = 14, 16 do
+    local text = ("%." .. digits .. "g"):format(value)
+    if tonumber(text) == value then
+      return text
+    end
+  end
+  return ("%.17g"):format(value)
+end
+
 ---@internal
 ---@param str string
 ---@param vars table<string, any>
 ---@return string
 local function substitute(str, vars)
   return (str:gsub("{{%s*([%w_.%-]+)%s*}}", function(name)
-    return tostring(vars[name])
+    return as_text(vars[name])
   end))
 end
 
@@ -263,6 +284,13 @@ function M.resolve(request, opts)
     local value_type = type(vars[name])
     if value_type ~= "string" and value_type ~= "number" and value_type ~= "boolean" then
       missing[#missing + 1] = name
+    elseif value_type == "number" and math.abs(vars[name]) >= 2 ^ 53 then
+      -- Decoding has already rounded it: the digits in the file are gone.
+      return nil,
+        ("environment %q: the number for %s is too large to be exact -- write it as a string"):format(
+          current_name,
+          name
+        )
     end
   end
   if #missing > 0 then

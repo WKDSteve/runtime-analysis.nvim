@@ -204,4 +204,28 @@ return function(H)
     eq(resolved and resolved.url, "http://x/5/false", "numbers and booleans are values")
     env._reset_for_test()
   end
+
+  -- A number goes into the request with its own digits: `tostring` made 1e+15 of an id.
+  do
+    env._reset_for_test()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({
+      '{"dev":{"id":1234567890123456,"f":0.1,"pi":3.141592653589793,"big":12345678901234567890}}',
+    }, dir .. "/" .. env.SHARED_FILE)
+    env.set_current("dev", { root = dir })
+    local function resolve(url)
+      return env.resolve({ method = "GET", url = url, headers = {} }, { root = dir })
+    end
+    local resolved = resolve("http://x/{{id}}/{{f}}/{{pi}}")
+    eq(
+      resolved and resolved.url,
+      "http://x/1234567890123456/0.1/3.141592653589793",
+      "numbers: exact"
+    )
+    local none, err = resolve("http://x/{{big}}")
+    eq(none, nil, "numbers: one that decoding rounded is not sent")
+    ok(err and err:find("for big is too large", 1, true), "numbers: and it is named")
+    env._reset_for_test()
+  end
 end
