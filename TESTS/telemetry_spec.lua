@@ -3953,6 +3953,12 @@ io.stdout:write(("short days: %d, wrong: %s"):format(short, table.concat(wrong, 
       "short days: 1, wrong:",
       "window_start(2) is yesterday at every hour of a year with a clock change"
     )
+    for _, days in ipairs({ 99999, 1e12, math.huge }) do
+      local kept = store.empty()
+      kept.days["2020-01-01"] = { f = 1 }
+      H.eq(store.prune(kept, days), 0, "a retention of " .. days .. " days drops nothing")
+      H.eq(select(2, store.since(kept, days)), 1, "and a window that long covers everything")
+    end
     H.eq(store.parse_since("0w"), 1, "since 0w is today, like 0d, not an empty window")
   end
 

@@ -676,9 +676,11 @@ function M.window_start(days)
   -- Counted in calendar days, from noon: a day has 23 or 25 hours when the clocks change, and
   -- subtracting 86400 seconds near midnight then lands a day off.
   local now = os.date("*t", os.time())
-  local noon =
-    os.time({ year = now.year, month = now.month, day = now.day - (days - 1), hour = 12 })
-  return os.date("%Y-%m-%d", noon) --[[@as string]]
+  local back = math.min(days, 1000000) - 1
+  local noon = os.time({ year = now.year, month = now.month, day = now.day - back, hour = 12 })
+  -- Windows knows no time before 1970 and answers nil, which `os.date` reads as "now": `prune` with a
+  -- very long retention would then drop everything. Every bucket is inside such a window.
+  return noon and os.date("%Y-%m-%d", noon) --[[@as string]] or "0000-00-00"
 end
 
 ---Sum the day buckets covering the last `days` days.
