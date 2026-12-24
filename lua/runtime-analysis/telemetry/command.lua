@@ -1200,10 +1200,20 @@ local function cmd_coverage(call)
   show(#lines > 0 and lines or { "no telemetry instances." }, "runtime-analysis.telemetry coverage")
 end
 
+---Everything after the subcommand, for the handlers whose argument is a path: a path may hold spaces.
+---@param call RuntimeAnalysis.TelemetryCall
+---@return string|nil
+local function path_argument(call)
+  if call.fargs and #call.fargs > 2 then
+    return table.concat(call.fargs, " ", 2)
+  end
+  return call.rest
+end
+
 ---`:RATelemetry export`
 ---@param call RuntimeAnalysis.TelemetryCall
 local function cmd_export(call)
-  local rest = call.rest
+  local rest = path_argument(call)
   if rest and rest:sub(-4):lower() == ".pdf" then
     export(rest, function(written, err)
       if written then
@@ -1313,7 +1323,7 @@ end
 ---`:RATelemetry flamegraph`
 ---@param call RuntimeAnalysis.TelemetryCall
 local function cmd_flamegraph(call)
-  local rest = call.rest
+  local rest = path_argument(call)
   -- Namespace-free for the same reason `startup` above is: this draws
   -- module loads, of which a session has exactly one set. `rest` is
   -- therefore an output path rather than a namespace -- pass one to keep
