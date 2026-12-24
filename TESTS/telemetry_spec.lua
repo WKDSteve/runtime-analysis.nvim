@@ -3848,4 +3848,30 @@ return function(H)
   end
 
   vim.fn.delete(tmpdir, "rf")
+
+  -- The shares of `<other>` use the same total as the listed values (all time, sampled calls only),
+  -- not the windowed call count: a `since` report showed "4000 %".
+  do
+    local data = store.empty()
+    local bucket = { values = { a = 100 }, other = 400, distinct = 9, n = 1 }
+    data.functions.f = { calls = 500, args = bucket, callers = vim.deepcopy(bucket) }
+    data.days[store.today()] = { f = 10 }
+    local report = require("runtime-analysis.telemetry.report")
+    local built = report.build(
+      "share",
+      data,
+      { running = true, disabled = false, wrapped = 1, modes = {} },
+      { since = "7d" }
+    )
+    for _, rendered in ipairs({ report.lines(built), report.markdown(built) }) do
+      local rows = 0
+      for _, line in ipairs(rendered) do
+        if line:find("<other", 1, true) then
+          rows = rows + 1
+          H.ok(line:find("80 %", 1, true), "other is 80 % of the fingerprinted calls: " .. line)
+        end
+      end
+      H.eq(rows, 2, "one for the arguments, one for the callers")
+    end
+  end
 end

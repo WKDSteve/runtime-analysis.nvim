@@ -150,12 +150,14 @@
 ---@field days? { day: string, n: integer, mean_ms: number, max_ms: number }[]  # per-day timing, oldest first
 ---@field args? { fingerprint: string, count: number, share: number }[]
 ---@field other? integer
+---@field args_total? integer       # fingerprinted calls, the denominator of the argument shares
 ---@field distinct? integer
 ---@field hint? string   # e.g. the "dominant argument -> memoize" suggestion
 ---@field error_fp? { fingerprint: string, count: number, share: number }[]  # share is of `errors`, not `calls`
 ---@field error_other? integer
 ---@field error_distinct? integer
----@field callers? { fingerprint: string, count: number, share: number }[]  # `fingerprint` is a `short_src:line` call site; share is of `calls`
+---@field callers? { fingerprint: string, count: number, share: number }[]  # `fingerprint` is a `short_src:line` call site; share is of `callers_total`
+---@field callers_total? integer
 ---@field callers_other? integer
 ---@field callers_distinct? integer
 
