@@ -325,6 +325,16 @@ function M.format(request)
     parts[#parts + 1] = "-X " .. request.method
   end
 
+  local content_type = content_type_of(request.headers)
+  local flags, literal
+  if content_type and request.body then
+    local multipart = require("runtime-analysis.multipart")
+    if multipart.is_multipart(request.headers) then
+      local _
+      flags, _, literal = multipart.to_curl_flags(request.body, content_type)
+    end
+  end
+
   local names = vim.tbl_keys(request.headers or {})
   table.sort(names)
   -- A templated `Auth: Basic user:pass` is still unencoded here; `-u` is curl's own way to say that.
@@ -337,21 +347,15 @@ function M.format(request)
     end, names)
   end
   for _, name in ipairs(names) do
-    parts[#parts + 1] = ("-H %s"):format(shq(name .. ": " .. request.headers[name]))
-  end
-
-  local content_type = content_type_of(request.headers)
-  local flags
-  if content_type and request.body then
-    local multipart = require("runtime-analysis.multipart")
-    if multipart.is_multipart(request.headers) then
-      flags = multipart.to_curl_flags(request.body, content_type)
+    -- With `-F`, curl writes the Content-Type itself, with the boundary it really uses.
+    if not (flags and name:lower() == "content-type") then
+      parts[#parts + 1] = ("-H %s"):format(shq(name .. ": " .. request.headers[name]))
     end
   end
 
   if flags then
-    for _, flag in ipairs(flags) do
-      parts[#parts + 1] = "-F " .. shq(flag)
+    for i, flag in ipairs(flags) do
+      parts[#parts + 1] = (literal[i] and "--form-string " or "-F ") .. shq(flag)
     end
   elseif request.body then
     parts[#parts + 1] = "--data-raw " .. shq(request.body)
