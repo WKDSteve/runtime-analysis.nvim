@@ -317,7 +317,7 @@ end
 ---branch below ever actually runs.
 ---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
 ---@param source_bufnr integer
----@return { method: string, url: string, headers: table<string, string>, body: string? }? request
+---@return { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }? request
 ---@return string? err
 ---@internal
 local function resolve_request_shape(request, source_bufnr)
