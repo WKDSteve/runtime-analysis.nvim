@@ -250,7 +250,7 @@ end
 ---case, are entirely unaffected by this feature existing.
 ---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
 ---@param opts? { root: string? } See `M.load_all`.
----@return { method: string, url: string, headers: table<string, string>, body: string? }? resolved
+---@return { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }? resolved
 ---@return string? err
 ---@return "no_environment"|nil reason  set when the only thing missing is a selected environment (a caller may offer the choice)
 function M.resolve(request, opts)
