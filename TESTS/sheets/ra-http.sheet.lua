@@ -2,7 +2,8 @@
 -- runtime-analysis.nvim/testblatt-bindings-checkliste; the runtime-analysis sections of
 -- BINDINGS-RUNTIME-CHECKLIST.md). Automated: request, send (+ the aliases), yank, env, history (with the
 -- measured duration, size and shape), traffic, cancel, export, import and diagnose, with an `@expect status` that holds and one that does not.
--- Not here: transcript (needs mdview), the look of the response window.
+-- Not here: transcript (needs mdview), the look of the response window. :RA env and :RA history in the real pickers:
+-- ra-pickers-*.sheet.lua.
 return {
   id = "runtime-analysis.http",
   feature = "runtime-analysis.requests",
@@ -140,6 +141,6 @@ return {
   judge = { "the response window reads well (status line, headers, the pretty-printed body)" },
   manual = {
     "`:RA transcript on` / `off` (needs mdview)",
-    "`:RA env` and `:RA history` through the real picker (ui.kit, telescope, fzf-lua)",
+    "`:RA history` with a failed send (curl's whole message is its note): its row in the real picker",
   },
 }

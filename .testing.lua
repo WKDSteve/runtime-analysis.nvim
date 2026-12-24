@@ -19,7 +19,8 @@ return {
   timeouts = { case_ms = 90000, file_ms = 300000 },
   isolated = "file",
   -- Environment variables the specs read; a child editor inherits an allowlist only (never secrets).
-  env_allow = { "MAGICK_*" },
+  -- The *_DIR names are where the sheets that open other plugins (TESTS/sheets/_pickers.lua) look for them.
+  env_allow = { "MAGICK_*", "REPOS_DIR", "UI_NVIM_DIR", "DOCMAP_NVIM_DIR" },
   -- Guards (safety nets, see testing.nvim docs/GUARDS.md): the suite passes all of them cleanly.
   guards = {
     fs = "error",

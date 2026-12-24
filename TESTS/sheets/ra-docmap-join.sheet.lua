@@ -2,6 +2,7 @@
 -- call docmap's `gs` makes in :DocBrowse Endpoints) and the reader completes and sends it. Automated: the buffer
 -- holds the method and the relative path, not sent; the reader fills in the base URL and :RA send reaches the local
 -- server through curl. Malformed lines from the other plugin open the empty template instead.
+-- The real docmap.nvim and its `gs`: ra-docmap-browse.sheet.lua.
 return {
   id = "runtime-analysis.docmap-join",
   task = "runtime-analysis.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
@@ -41,7 +42,4 @@ return {
     },
   },
   judge = {},
-  manual = {
-    "Once with docmap.nvim installed: `gs` on a route in :DocBrowse Endpoints opens the request buffer",
-  },
 }
