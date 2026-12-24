@@ -128,7 +128,12 @@ end
 ---@return string? file_ref the path after `< `, when the content is exactly one such line
 local function part_content(part)
   local content = table.concat(part.content_lines, "\n")
-  if #part.content_lines == 1 then
+  -- Blank lines before the next delimiter are spacing, not a second line of content.
+  local last = #part.content_lines
+  while last > 1 and part.content_lines[last]:match("^\r?$") do
+    last = last - 1
+  end
+  if last == 1 then
     local ref = part.content_lines[1]:match("^<%s+(.+)$")
     if ref then
       return content, ref
@@ -164,7 +169,7 @@ local function sole_content_lines(lines, boundary)
       in_part, in_headers = line == delimiter, true
     elseif in_part and in_headers then
       in_headers = line ~= ""
-    elseif in_part then
+    elseif in_part and not (first and line == "") then
       first = first or i
       count = count + 1
     end

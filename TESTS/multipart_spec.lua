@@ -248,4 +248,25 @@ return function(H)
     )
     vim.fn.delete(dir, "rf")
   end
+
+  -- Blank lines before the next delimiter do not turn a file reference into text.
+  do
+    local dir = H.tmpfile("")
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({ "local-file-bytes" }, dir .. "/f.txt")
+    local body = table.concat({
+      "--B",
+      'Content-Disposition: form-data; name="f"',
+      "",
+      "< f.txt",
+      "",
+      "--B--",
+    }, "\n")
+    local multipart_type = "multipart/form-data; boundary=B"
+    local resolved = require("runtime-analysis.multipart").resolve(body, multipart_type, dir)
+    ok(resolved and resolved:find("local-file-bytes", 1, true), "multipart: still read")
+    local flags = require("runtime-analysis.multipart").to_curl_flags(body, multipart_type)
+    eq(flags and flags[1], "f=@f.txt", "multipart: and exported as a file")
+    vim.fn.delete(dir, "rf")
+  end
 end
