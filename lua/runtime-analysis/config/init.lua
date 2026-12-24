@@ -14,6 +14,9 @@
 
 local M = {}
 
+-- LUA-98: the config object is built with lib.lua.config.new in runtime-analysis/init.lua;
+-- this module only passes the defaults on.
+
 M.DEFAULTS = require("runtime-analysis.config.DEFAULTS").DEFAULTS
 
 return M
