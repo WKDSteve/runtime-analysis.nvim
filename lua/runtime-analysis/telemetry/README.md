@@ -34,7 +34,7 @@ When it *is* on:
 | Mode | Per-call cost | Measured (200k calls, 2 scalar args) |
 | --- | --- | ---: |
 | Counting | one table index + one integer add | **~0.01 µs** |
-| + timing | two `vim.uv.hrtime()` reads | ~0.2–0.4 µs |
+| + timing | two `vim.uv.hrtime()` reads and one `pcall` (a call that raises is counted too; the error is raised again, without its original traceback) | ~0.2–0.4 µs |
 | + argument profiling | one fingerprint computation | ~0.8–0.9 µs |
 | + `call_tree` | one `debug.getinfo(2, "Sl")` call | ~0.3–0.5 µs (counting + this) |
 | `errors` / `outermost_only` | one `pcall` (the call must return through us even when it raises) | ~0.3 µs (the unconditional `pcall` tax alone, not counting a raise) |
@@ -514,7 +514,9 @@ t.flush()                                             -- persist now, keep recor
 ```
 
 `sort` is `"calls"` (default), `"name"` or `"time"`. `since` accepts `"7d"`,
-`"24h"`, `"2w"` or a bare day count and is answered from the per-day buckets.
+`"24h"`, `"2w"` or a bare day count and is answered from the per-day buckets: a window
+of N days is N calendar days with today as the last one, so `"1d"` and `"24h"` are today
+since midnight, not the last 24 hours.
 
 `coverage()` is the inverse question: which registered functions were called
 **zero** times. An exported, documented, never-used function is a maintenance

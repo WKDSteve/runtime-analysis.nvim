@@ -346,4 +346,108 @@ return function(H)
     )
     setup_all.write_backup = real_write
   end
+
+  -- ------------------------------------------- calls that are not on disk yet
+  -- What this session counted but has not flushed is data too: the prompt comes for it, and every
+  -- instance's backup holds it, not only that of the first instance with data.
+  do
+    local a_ns, b_ns = ns("pending_a"), ns("pending_b")
+    local target_a, target_b = { f = function() end }, { f = function() end }
+    local inst_a = telemetry.new({ namespace = a_ns, persist = true, dir = tmpdir })
+    local inst_b = telemetry.new({ namespace = b_ns, persist = true, dir = tmpdir })
+    for one, target in pairs({ [inst_a] = target_a, [inst_b] = target_b }) do
+      one.wrap(target)
+      one.start()
+      target.f()
+    end
+
+    local dir = tmpdir .. "/pending-backups"
+    local asked, saved = 0, {}
+    local real_input, real_kit = vim.ui.input, package.loaded["ui.kit"]
+    package.loaded["ui.kit"] = {
+      input = function(opts)
+        asked = asked + 1
+        opts.on_submit(dir)
+      end,
+    }
+    local real_write, real_notify = setup_all.write_backup, vim.notify
+    setup_all.write_backup = function(_, namespace, data)
+      saved[namespace] = data.functions.f and data.functions.f.calls
+      return "written"
+    end
+    vim.notify = function() end
+    vim.cmd("RATelemetryResetAll")
+    vim.wait(100)
+    eq(asked, 1, "pending calls: the backup is offered")
+    eq(saved[a_ns], 1, "pending calls: the first instance's are in the backup")
+    eq(saved[b_ns], 1, "pending calls: and the second one's")
+
+    -- A flush that fails leaves the calls in memory only: no reset then either.
+    target_a.f()
+    local real_flush = inst_a.flush
+    inst_a.flush = function()
+      return false
+    end
+    vim.cmd("RATelemetry reset " .. a_ns)
+    vim.wait(100)
+    inst_a.flush = real_flush
+    eq(inst_a.report().total_calls, 1, "pending calls: a failed flush keeps them")
+
+    setup_all.write_backup, vim.notify = real_write, real_notify
+    vim.ui.input, package.loaded["ui.kit"] = real_input, real_kit
+    for _, one in ipairs({ inst_a, inst_b }) do
+      one.stop()
+      one.unwrap()
+    end
+  end
+
+  -- `:RATelemetry setup` for a target whose calls are all still in memory asks first as well.
+  do
+    local live = telemetry.get(ns_loaded)
+    live.reset()
+    live.start()
+    package.loaded["fakesetupall_loaded"].f("pending")
+    if live.report().total_calls == 0 then
+      -- The earlier teardown unwrapped it: wrap the current table again.
+      live.wrap(package.loaded["fakesetupall_loaded"])
+      package.loaded["fakesetupall_loaded"].f("pending")
+    end
+    eq(live.report().total_calls, 1, "positive control: one call, in memory only")
+    package.loaded["lazy.core.config"] = {
+      plugins = { loaded_p = plugin_loaded },
+    }
+    package.loaded["lazy.core.loader"] = {
+      get_main = function()
+        return "fakesetupall_loaded"
+      end,
+    }
+    local real_kit, real_notify = package.loaded["ui.kit"], vim.notify
+    local asked = 0
+    package.loaded["ui.kit"] = {
+      input = function(opts)
+        asked = asked + 1
+        opts.on_cancel()
+      end,
+    }
+    vim.notify = function() end
+    vim.cmd("RATelemetry setup " .. ns_loaded)
+    vim.wait(100)
+    package.loaded["ui.kit"], vim.notify = real_kit, real_notify
+    eq(asked, 1, "pending calls: setup asks before it resets them")
+    eq(live.report().total_calls, 1, "pending calls: and cancelling keeps them")
+
+    -- The same for the engine: calls that cannot be written cannot be backed up.
+    local real_flush = live.flush
+    live.flush = function()
+      return false
+    end
+    local results = setup_all.run({ backup_dir = tmpdir .. "/never", namespace = ns_loaded })
+    live.flush = real_flush
+    eq(results[1] and results[1].backup_failed, true, "pending calls: a failed flush is reported")
+    eq(live.report().total_calls, 1, "pending calls: and the target is not reset")
+    package.loaded["lazy.core.config"], package.loaded["lazy.core.loader"] = nil, nil
+    live.stop()
+    live.unwrap()
+    package.loaded["fakesetupall_loaded"] = nil
+  end
 end

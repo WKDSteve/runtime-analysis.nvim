@@ -3903,4 +3903,75 @@ return function(H)
     H.eq(vim.fn.filereadable(dir .. "/out put.json"), 1, "export writes the path as typed")
     vim.fn.delete(dir, "rf")
   end
+
+  -- The window is counted in calendar days: near midnight, next to a day of 23 or 25 hours, 86400
+  -- seconds are not a day. In a child with a time zone that changes its clocks: specs run in UTC.
+  do
+    local script = vim.fn.tempname() .. ".lua"
+    vim.fn.writefile(
+      vim.split(
+        [==[
+vim.o.runtimepath = vim.env.RA_SPEC_RTP
+local store = require("runtime-analysis.telemetry.store")
+local real_time = os.time
+local wrong, lengths = {}, {}
+local start = real_time({ year = 2026, month = 1, day = 1, hour = 0, min = 30 })
+for hour = 0, 366 * 24 do
+  local now = start + hour * 3600
+  local d = os.date("*t", now)
+  local key = os.date("%Y-%m-%d", now)
+  lengths[key] = (lengths[key] or 0) + 1
+  os.time = function(t)
+    return t and real_time(t) or now
+  end
+  local got = store.window_start(2)
+  os.time = real_time
+  local noon = real_time({ year = d.year, month = d.month, day = d.day, hour = 12 })
+  if got ~= os.date("%Y-%m-%d", noon - 86400) then
+    wrong[#wrong + 1] = os.date("%Y-%m-%d %H:%M", now) .. " -> " .. got
+  end
+end
+local short = 0
+for _, n in pairs(lengths) do
+  short = short + (n == 23 and 1 or 0)
+end
+io.stdout:write(("short days: %d, wrong: %s"):format(short, table.concat(wrong, ", ")))
+]==],
+        "\n"
+      ),
+      script
+    )
+    local run = vim
+      .system(
+        { vim.v.progpath, "-n", "-i", "NONE", "--headless", "-u", "NONE", "-l", script },
+        { text = true, env = { TZ = "EST5EDT", RA_SPEC_RTP = vim.o.runtimepath } }
+      )
+      :wait(30000)
+    vim.fn.delete(script)
+    H.eq(
+      vim.trim((run.stdout or "") .. (run.stderr or "")),
+      "short days: 1, wrong:",
+      "window_start(2) is yesterday at every hour of a year with a clock change"
+    )
+    H.eq(store.parse_since("0w"), 1, "since 0w is today, like 0d, not an empty window")
+  end
+
+  -- `~` in an export path is the home directory, as it is for `flamegraph`.
+  do
+    require("runtime-analysis.telemetry.command").setup()
+    local expanded = require("lib.nvim.cross.fs.expand_path")("~/x.json")
+    local json = require("lib.nvim.fs.json")
+    local real_write, target = json.write, nil
+    json.write = function(path)
+      target = path
+      return true
+    end
+    local real_notify = vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function() end
+    vim.cmd("RATelemetry export ~/x.json")
+    vim.notify, json.write = real_notify, real_write
+    H.ok(expanded:sub(1, 1) ~= "~", "positive control: the helper expands")
+    H.eq(target, expanded, "export expands ~")
+  end
 end

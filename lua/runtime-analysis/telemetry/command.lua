@@ -518,8 +518,9 @@ end
 local function export(path, pdf_callback)
   local mod = telemetry()
 
-  local target = path
-  if not target or target == "" then
+  -- expand_path, not vim.fn.expand (SEC-34): the raw command argument, `~` included.
+  local target = path and path ~= "" and expand_path(path) or nil
+  if not target then
     target = ("%s/runtime-analysis.nvim-telemetry-%s.json"):format(
       vim.fn.stdpath("cache"),
       os.date("%Y%m%d-%H%M%S")
@@ -826,7 +827,14 @@ local function do_setup_all(full, namespace)
     -- and an empty table would instead reach `cache.disk`'s unrelated
     -- built-in default (lib.nvim's root) -- reading the wrong directory for
     -- every ordinary target, which is most of them.
-    if mod.load(c.namespace, c.settings.dir and { dir = c.settings.dir } or nil) then
+    --
+    -- Flushed first: calls this session collected but has not written yet are
+    -- data too, and without the prompt `setup_all.run()` would reset them
+    -- with no backup asked for.
+    local live = mod.get(c.namespace)
+    local flushed = not live or live.flush() ~= false
+    local existing = mod.load(c.namespace, c.settings.dir and { dir = c.settings.dir } or nil)
+    if not flushed or (existing and next(existing.functions or {}) ~= nil) then
       any_existing = true
       break
     end
@@ -932,9 +940,9 @@ local function do_reset_all(namespace)
   -- right after would silently miss them.
   local any_existing = false
   for _, inst in ipairs(list) do
-    inst.flush()
+    local flushed = inst.flush() ~= false
     local existing = mod.load(inst.namespace, inst._cache_opts)
-    if existing and next(existing.functions or {}) ~= nil then
+    if not flushed or (existing and next(existing.functions or {}) ~= nil) then
       any_existing = true
       break
     end
@@ -946,6 +954,9 @@ local function do_reset_all(namespace)
     for _, inst in ipairs(list) do
       local failed = false
       if backup_dir then
+        -- Again, for every instance: the loop above stops at the first one with data, and the prompt
+        -- was open in between. What cannot be written cannot be backed up either.
+        failed = inst.flush() == false
         local existing = mod.load(inst.namespace, inst._cache_opts)
         if existing and next(existing.functions or {}) ~= nil then
           if setup_all.write_backup(backup_dir, inst.namespace, existing) then

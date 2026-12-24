@@ -130,9 +130,7 @@ function M.run(run_opts)
       -- silently skipping the backup for them would be worse than the
       -- alternative this ordering pays for (see the `next(...)` check below).
       local live = telemetry.get(candidate.namespace)
-      if live then
-        live.flush()
-      end
+      local flushed = not live or live.flush() ~= false
 
       -- `candidate.settings.dir` (usually unset -> the real default cache
       -- dir), not left to `telemetry.load`'s own default: a candidate with a
@@ -158,7 +156,8 @@ function M.run(run_opts)
 
       -- A backup that was asked for and could not be written: leave the target as it is, the reset would
       -- destroy the only copy.
-      local backup_failed = had_data and run_opts.backup_dir ~= nil and backed_up == nil
+      local backup_failed = run_opts.backup_dir ~= nil
+        and (not flushed or (had_data and backed_up == nil))
       if not backup_failed then
         setup_one(candidate, run_opts.full == true)
       end

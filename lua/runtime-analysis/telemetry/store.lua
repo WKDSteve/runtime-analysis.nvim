@@ -648,7 +648,7 @@ function M.prune(data, days)
   if not days or days <= 0 then
     return 0
   end
-  local cutoff = os.date("%Y-%m-%d", os.time() - days * 86400)
+  local cutoff = M.window_start(days + 1)
   local dropped = 0
   for day in pairs(data.days or {}) do
     if day < cutoff then
@@ -673,7 +673,12 @@ end
 ---@param days integer
 ---@return string day `YYYY-MM-DD`
 function M.window_start(days)
-  return os.date("%Y-%m-%d", os.time() - (days - 1) * 86400)
+  -- Counted in calendar days, from noon: a day has 23 or 25 hours when the clocks change, and
+  -- subtracting 86400 seconds near midnight then lands a day off.
+  local now = os.date("*t", os.time())
+  local noon =
+    os.time({ year = now.year, month = now.month, day = now.day - (days - 1), hour = 12 })
+  return os.date("%Y-%m-%d", noon) --[[@as string]]
 end
 
 ---Sum the day buckets covering the last `days` days.
@@ -738,7 +743,7 @@ function M.parse_since(since)
     return math.max(1, math.ceil(n / 24))
   end
   if unit == "w" then
-    return n * 7
+    return math.max(1, n * 7)
   end
   return math.max(1, n)
 end
