@@ -255,4 +255,12 @@ return function(H)
     env._reset_for_test()
     vim.fn.delete(root, "rf")
   end
+
+  -- A header name is an HTTP token: `_`, `.` and the other token characters are legal.
+  do
+    local req = parse.parse({ "GET http://x", "X_Api_Key: 1", "x.trace~id: 2" })
+    eq(req and req.headers["X_Api_Key"], "1", "header: an underscore is a legal name")
+    eq(req and req.headers["x.trace~id"], "2", "header: so are the other token characters")
+    eq(parse.parse({ "GET http://x", "not a header: 1" }), nil, "header: a space is still refused")
+  end
 end
