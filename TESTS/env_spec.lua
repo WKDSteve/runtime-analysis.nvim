@@ -181,4 +181,27 @@ return function(H)
     )
     ok(err and err:find("missing", 1, true) ~= nil, "resolve: error names the undefined variable")
   end
+
+  -- Only text, numbers and booleans are values: a JSON null or a nested object was sent as
+  -- "table: 0x...".
+  do
+    env._reset_for_test()
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    local f = assert(io.open(dir .. "/" .. env.SHARED_FILE, "w"))
+    f:write('{"dev":{"token":null,"obj":{"a":1},"n":5,"on":false}}')
+    f:close()
+    env.set_current("dev", { root = dir })
+    local function resolve(url)
+      return env.resolve({ method = "GET", url = url, headers = {} }, { root = dir })
+    end
+    for _, name in ipairs({ "token", "obj" }) do
+      local resolved, err = resolve("http://x/{{" .. name .. "}}")
+      eq(resolved, nil, name .. ": not a value, so nothing is sent")
+      ok(err and err:find("no value for: " .. name, 1, true), name .. ": and it is named")
+    end
+    local resolved = resolve("http://x/{{n}}/{{on}}")
+    eq(resolved and resolved.url, "http://x/5/false", "numbers and booleans are values")
+    env._reset_for_test()
+  end
 end
