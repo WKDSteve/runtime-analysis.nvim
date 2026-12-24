@@ -259,7 +259,9 @@ function M.resolve(request, opts)
   local vars = M.load_all(opts)[current_name] or {}
   local missing = {}
   for _, name in ipairs(names) do
-    if vars[name] == nil then
+    -- Only text, numbers and booleans can stand in a request: a JSON null or a nested object is no value.
+    local value_type = type(vars[name])
+    if value_type ~= "string" and value_type ~= "number" and value_type ~= "boolean" then
       missing[#missing + 1] = name
     end
   end
