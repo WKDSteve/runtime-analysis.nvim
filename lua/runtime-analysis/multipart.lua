@@ -137,6 +137,42 @@ local function part_content(part)
   return content, nil
 end
 
+---Which lines of `lines` are the whole content of a part, the only place a `< path` line means a file
+---(`part_content` reads it the same way): after the part's headers, nothing else up to the next
+---delimiter. A last part without a closing delimiter counts too.
+---@internal
+---@param lines string[]
+---@param boundary string
+---@return table<integer, true>
+local function sole_content_lines(lines, boundary)
+  local delimiter = "--" .. boundary
+  local sole = {}
+  local in_part, in_headers = false, false
+  local first, count = nil, 0
+
+  local function close()
+    if count == 1 then
+      sole[first] = true
+    end
+    first, count = nil, 0
+  end
+
+  for i, raw_line in ipairs(lines) do
+    local line = raw_line:gsub("\r$", "")
+    if line == delimiter or line == delimiter .. "--" then
+      close()
+      in_part, in_headers = line == delimiter, true
+    elseif in_part and in_headers then
+      in_headers = line ~= ""
+    elseif in_part then
+      first = first or i
+      count = count + 1
+    end
+  end
+  close()
+  return sole
+end
+
 ---Resolve every `< ./path` file reference in a multipart body to that
 ---file's real bytes, read relative to `base_dir` — the request buffer's
 ---own directory when it has one, the cwd otherwise (see
@@ -157,8 +193,9 @@ function M.resolve(body, content_type, base_dir)
 
   local lines = vim.split(body, "\n", { plain = true })
   local out = {}
-  for _, line in ipairs(lines) do
-    local rel = line:match("^<%s+(.+)$")
+  local sole = sole_content_lines(lines, boundary)
+  for i, line in ipairs(lines) do
+    local rel = sole[i] and line:match("^<%s+(.+)$")
     if rel then
       local path = (rel:match("^/") or rel:match("^%a:[\\/]")) and rel or (base_dir .. "/" .. rel)
       local f, open_err = io.open(path, "rb")
