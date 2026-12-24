@@ -167,6 +167,8 @@ for _, f in ipairs({
   "--fail",
   "-G",
   "--get",
+  "-I",
+  "--head",
   "-#",
   "--progress-bar",
   "-4",
@@ -243,6 +245,7 @@ function M.parse(cmd)
   local method
   local headers = {}
   local data_parts = {}
+  local as_query, head = false, false
 
   local i = 1
   while i <= #tokens do
@@ -276,6 +279,8 @@ function M.parse(cmd)
       -- "ignore": consumed, nothing recorded.
       i = i + 2
     elseif BOOL_FLAGS[tok] then
+      as_query = as_query or tok == "-G" or tok == "--get"
+      head = head or tok == "-I" or tok == "--head"
       i = i + 1
     elseif tok:sub(1, 1) == "-" then
       -- An unrecognized flag: treated as boolean, the safer of two wrong
@@ -297,8 +302,14 @@ function M.parse(cmd)
     return nil, "no URL found in the curl command"
   end
 
+  if head then
+    method = method or "HEAD"
+  end
+
   local body
-  if #data_parts > 0 then
+  if #data_parts > 0 and as_query then
+    url = url .. (url:find("?", 1, true) and "&" or "?") .. table.concat(data_parts, "&")
+  elseif #data_parts > 0 then
     body = table.concat(data_parts, "&")
     if not method then
       -- curl's own default: any -d/--data implies POST unless -X said
@@ -362,7 +373,10 @@ end
 function M.format(request)
   local parts = { "curl " .. shq(request.url) }
 
-  if request.method and request.method ~= "GET" then
+  if request.method == "HEAD" and not request.body then
+    -- `-X HEAD` would make curl wait for the body the answer announces.
+    parts[#parts + 1] = "--head"
+  elseif request.method and request.method ~= "GET" then
     parts[#parts + 1] = "-X " .. request.method
   end
 
