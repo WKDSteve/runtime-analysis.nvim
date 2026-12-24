@@ -63,8 +63,8 @@ end
 ---build a query from (nothing this module can do with either; `parse.lua`
 ---or the actual send already reports the more useful "no body" error for
 ---the latter).
----@param request { method: string, url: string, headers: table<string, string>, body: string? }
----@return { method: string, url: string, headers: table<string, string>, body: string? }? request nil on error (see `err`)
+---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
+---@return { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }? request nil on error (see `err`)
 ---@return string? err set only when a GraphQL request's variables text exists but is not valid JSON
 function M.resolve(request)
   if not M.is_graphql(request.headers) or not request.body then
@@ -93,6 +93,8 @@ function M.resolve(request)
     url = request.url,
     headers = headers,
     body = vim.json.encode({ query = query, variables = variables }),
+    -- `:RA export` still has the unencoded `Auth: Basic {{user}}:{{pw}}` here.
+    auth_shorthand = request.auth_shorthand,
   },
     nil
 end

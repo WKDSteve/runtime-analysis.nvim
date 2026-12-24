@@ -65,9 +65,17 @@ local function ansi_escape(cmd, i)
   if digits then
     return string.char(tonumber(digits, 16)), i + 2 + #digits
   end
+  -- A character beyond U+FFFF is written as a surrogate pair by a browser that works in UTF-16.
+  local high, low = cmd:match("^u([dD][89abAB]%x%x)\\u([dD][c-fC-F]%x%x)", i + 1)
+  if high then
+    local code = (tonumber(high, 16) - 0xD800) * 0x400 + (tonumber(low, 16) - 0xDC00) + 0x10000
+    return vim.fn.nr2char(code, true), i + 12
+  end
   digits = cmd:match("^u(%x%x?%x?%x?)", i + 1) or cmd:match("^U(%x%x?%x?%x?%x?%x?%x?%x?)", i + 1)
-  if digits then
-    return vim.fn.nr2char(tonumber(digits, 16), true), i + 2 + #digits
+  local code = digits and tonumber(digits, 16)
+  -- Beyond the last code point there is no character (and `nr2char` raises): kept as written.
+  if code and code <= 0x10FFFF then
+    return vim.fn.nr2char(code, true), i + 2 + #digits
   end
   digits = cmd:match("^([0-7][0-7]?[0-7]?)", i + 1)
   if digits then
@@ -285,7 +293,9 @@ end
 ---Parse a pasted `curl` command line into the same request shape
 ---`runtime-analysis.parse.parse` returns.
 ---@param cmd string
----@return { method: string, url: string, headers: table<string, string>, body: string? }? request
+---@return { method: string, url: string, headers: table<string, string>, body: string?, body_from: string? }? request
+---`body_from` is the file real curl would read (part of) the body from (`-d @file`): this parser reads no
+---file, the body then holds the text `@file` as written, and the caller has to say so.
 ---@return string? err
 function M.parse(cmd)
   local tokens = tokenize(join_continuations(cmd))
@@ -306,6 +316,7 @@ function M.parse(cmd)
   local method
   local headers = {}
   local data_parts = {}
+  local body_from
   local is_json = false
   local as_query, head = false, false
 
@@ -325,11 +336,18 @@ function M.parse(cmd)
         if name then
           headers[vim.trim(name)] = hval
         end
-      elseif kind == "data" then
+      elseif kind == "data" or kind == "json" then
+        if tok ~= "--data-raw" and tok ~= "--data-urlencode" then
+          body_from = body_from or value:match("^@(.+)$")
+        end
+        if kind == "json" then
+          is_json = true
+          -- curl joins data with "&", but a `--json` value directly to what is there.
+          if #data_parts > 0 then
+            value = table.remove(data_parts) .. value
+          end
+        end
         data_parts[#data_parts + 1] = value
-      elseif kind == "json" then
-        data_parts[#data_parts + 1] = value
-        is_json = true
       elseif kind == "auth" then
         headers["Authorization"] = "Basic " .. base64.base64_encode(value)
       elseif kind == "cookie" then
@@ -402,6 +420,7 @@ function M.parse(cmd)
     url = url,
     headers = headers,
     body = body,
+    body_from = body_from,
   },
     nil
 end

@@ -225,6 +225,18 @@ function M.resolve(body, content_type, base_dir)
   return table.concat(out, "\n"), nil
 end
 
+---`value` as curl's `-F` reads one word: a ";" or "," ends it there, unless it is in double quotes.
+---@internal
+---@param value string
+---@param force boolean? quote it in any case
+---@return string
+local function form_word(value, force)
+  if not force and not value:find('[;,"]') and not value:find("^%s") and not value:find("%s$") then
+    return value
+  end
+  return '"' .. value:gsub('[\\"]', "\\%0") .. '"'
+end
+
 ---The reverse direction, for `:RA export`: one `-F` argument value per
 ---part, ready for `curl.lua`'s own `shq`-quoting — `"name=value"` for a
 ---literal field, `"name=@path;filename=...;type=..."` for a file
@@ -236,8 +248,9 @@ end
 ---@param content_type string
 ---@return string[]? flags
 ---@return string? err set only when `boundary=` is missing from `content_type`
----@return table<integer, true>? literal The flags holding literal text that starts with "@" or "<": curl
----reads a file for those under `-F`, so they belong to `--form-string`.
+---@return table<integer, true>? literal The flags holding literal text that means something else under
+---`-F` (a leading "@" or "<" reads a file, "(" opens a nested part, a ";" ends the text, quotes and
+---leading blanks are dropped), so they belong to `--form-string`.
 function M.to_curl_flags(body, content_type)
   local boundary = extract_boundary(content_type)
   if not boundary then
@@ -249,19 +262,22 @@ function M.to_curl_flags(body, content_type)
     local name, filename = part_identity(part)
     if name then
       local content, file_ref = part_content(part)
+      local ct = part.headers["content-type"]
       if file_ref then
-        local spec = ("%s=@%s"):format(name, file_ref)
+        local spec = ("%s=@%s"):format(name, form_word(file_ref))
         if filename and filename ~= "" then
-          spec = spec .. ";filename=" .. filename
+          spec = spec .. ";filename=" .. form_word(filename)
         end
-        local ct = part.headers["content-type"]
         if ct then
           spec = spec .. ";type=" .. ct
         end
         flags[#flags + 1] = spec
+      elseif ct then
+        -- `--form-string` cannot carry a type; quoted, the text is literal under `-F` too.
+        flags[#flags + 1] = ("%s=%s;type=%s"):format(name, form_word(content, true), ct)
       else
         flags[#flags + 1] = ("%s=%s"):format(name, content)
-        if content:find("^[@<]") then
+        if content:find('^[@<()"%s]') or content:find(";", 1, true) then
           literal[#flags] = true
         end
       end

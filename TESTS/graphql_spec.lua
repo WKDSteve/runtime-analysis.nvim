@@ -135,4 +135,19 @@ return function(H)
       "resolve: a real error naming what is wrong"
     )
   end
+
+  -- The mark of an unencoded `Auth: Basic {{user}}:{{pw}}` survives, or `:RA export` writes the
+  -- credentials as a header that no server understands.
+  do
+    local request = require("runtime-analysis.parse").parse({
+      "POST http://x/graphql",
+      "X-Request-Type: GraphQL",
+      "Auth: Basic {{user}}:{{pw}}",
+      "",
+      "query { a }",
+    })
+    local cmd = require("runtime-analysis.curl").format(assert(graphql.resolve(request)))
+    ok(cmd:find("-u '{{user}}:{{pw}}'", 1, true), "resolve: export still writes -u")
+    ok(not cmd:find("Authorization", 1, true), "resolve: and no unencoded header")
+  end
 end

@@ -279,4 +279,68 @@ curl 'https://api.example.com/users' \
     eq(own.headers["content-type"], "text/x", "import: an own header wins")
     eq(own.headers["Content-Type"], nil, "import: and is not doubled")
   end
+
+  -- What `-F` would read as something else than text is not written as plain `-F` text.
+  do
+    local function export(head, content)
+      local body = { "--B", 'Content-Disposition: form-data; name="a"' .. head[1], head[2] or "" }
+      if head[2] then
+        body[#body + 1] = ""
+      end
+      vim.list_extend(body, { content, "--B--" })
+      return curl.format({
+        method = "POST",
+        url = "http://x",
+        headers = { ["Content-Type"] = "multipart/form-data; boundary=B" },
+        body = table.concat(body, "\n"),
+      })
+    end
+    for _, text in ipairs({ "x;type=text/html", "one;two", '"q" r', "(open", " lead" }) do
+      local cmd = export({ "" }, text)
+      ok(cmd:find("--form-string 'a=" .. text .. "'", 1, true), "export: literal text: " .. text)
+    end
+    ok(export({ "" }, "plain"):find("-F 'a=plain'", 1, true), "export: plain text stays -F")
+    ok(
+      export({ "", "Content-Type: application/json" }, '{"k":"a;b\\n"}'):find(
+        [[-F 'a="{\"k\":\"a;b\\n\"}";type=application/json']],
+        1,
+        true
+      ),
+      "export: a typed text part keeps its type"
+    )
+    ok(
+      export({ '; filename="n;1.txt"' }, "< ./x;y,z.txt"):find(
+        [[-F 'a=@"./x;y,z.txt";filename="n;1.txt"']],
+        1,
+        true
+      ),
+      "export: a path or file name with a separator is quoted"
+    )
+  end
+
+  -- `--json` values are joined directly, not with "&".
+  do
+    eq(
+      curl.parse([[curl --json '{"a":' --json '1}' http://x]]).body,
+      '{"a":1}',
+      "import: --json twice"
+    )
+    eq(curl.parse("curl -d a=1 -d b=2 http://x").body, "a=1&b=2", "import: -d still takes &")
+  end
+
+  -- `-d @file` names a file this parser does not read: said, not silently sent as "@file".
+  do
+    eq(curl.parse("curl -d @b.json http://x").body_from, "b.json", "import: -d @file is reported")
+    eq(curl.parse("curl --json @b.json http://x").body_from, "b.json", "import: --json @file too")
+    eq(curl.parse("curl --data-raw @b http://x").body_from, nil, "import: --data-raw is literal")
+    eq(curl.parse("curl -d a=1 http://x").body_from, nil, "import: ordinary data is not a file")
+  end
+
+  -- `$'...'` beyond the basic plane, and an escape that names no character.
+  do
+    local body = curl.parse([==[curl http://x --data-raw $'\ud83d\ude00 \U0001F600']==]).body
+    eq(body, "😀 😀", "import: a surrogate pair is one character")
+    local good, req = pcall(curl.parse, [==[curl http://x --data-raw $'a\UFFFFFFFFb']==])
+    ok(good and req.body == "a\\UFFFFFFFFb", "import: an impossible code point stays as written")
+  end
 end

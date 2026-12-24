@@ -729,4 +729,30 @@ return function(H)
   vim.api.nvim_buf_delete(assert_fail_buf, { force = true })
   vim.api.nvim_buf_delete(graphql_buf, { force = true })
   vim.api.nvim_buf_delete(multipart_buf, { force = true })
+
+  -- `:RA import` says when real curl would have read the body from a file: this parser does not.
+  do
+    local ra = require("runtime-analysis")
+    local real_open, real_notify = ra.open_request, vim.notify
+    local opened, said = nil, {}
+    ra.open_request = function(lines)
+      opened = lines
+    end
+    vim.notify = function(msg)
+      said[#said + 1] = msg
+    end
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "curl -d @payload.json http://x" })
+    local before = vim.api.nvim_get_current_buf()
+    vim.api.nvim_win_set_buf(0, buf)
+    vim.cmd("1,1RA import")
+    vim.api.nvim_win_set_buf(0, before)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    ra.open_request, vim.notify = real_open, real_notify
+    eq(opened and opened[1], "POST http://x", "usrcmds: the request is still opened")
+    ok(
+      table.concat(said, "\n"):find("payload.json", 1, true),
+      "usrcmds: and the file that was not read is named"
+    )
+  end
 end

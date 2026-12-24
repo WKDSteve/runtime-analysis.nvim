@@ -721,6 +721,13 @@ local function do_import(ra, ctx)
     notify.error(err or "could not parse the curl command")
     return
   end
+  if request.body_from then
+    notify.warn(
+      ("curl would read the body from the file %s; the request holds the text as written -- paste the content"):format(
+        request.body_from
+      )
+    )
+  end
 
   local lines = { ("%s %s"):format(request.method, request.url) }
   local names = vim.tbl_keys(request.headers)
