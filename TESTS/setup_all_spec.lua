@@ -284,4 +284,66 @@ return function(H)
   package.loaded["lazy.core.config"] = nil
   package.loaded["lazy.core.loader"] = nil
   os.execute(('rm -rf "%s"'):format(tmpdir))
+
+  -- ------------------------------------------- a backup that cannot be written
+  -- The reader asked for a backup: when it fails, the data it was to hold must stay.
+  do
+    package.loaded["fakesetupall_loaded"] = { f = function(...) end }
+    telemetry.get(ns_loaded).reset()
+    local seed = store.empty()
+    seed.functions.f = { calls = 3 }
+    store.save(ns_loaded, seed, { dir = tmpdir })
+    local data = store.empty()
+    data.functions["old.f"] = { calls = 7 }
+    store.save(ns_dormant, data, { dir = tmpdir })
+    local before = 3
+
+    local real_write = setup_all.write_backup
+    setup_all.write_backup = function()
+      return nil
+    end
+    local results = setup_all.run({ backup_dir = backup_dir })
+
+    local failed = {}
+    for _, r in ipairs(results) do
+      failed[r.namespace] = r.backup_failed
+    end
+    eq(failed[ns_loaded], true, "failed backup: the loaded target says so")
+    eq(failed[ns_dormant], true, "failed backup: the dormant target says so")
+    local loaded = store.load(ns_loaded, { dir = tmpdir })
+    eq(loaded.functions.f and loaded.functions.f.calls, before, "failed backup: counts are kept")
+    eq(
+      store.load(ns_dormant, { dir = tmpdir }).functions["old.f"].calls,
+      7,
+      "failed backup: the dormant target's counts are kept"
+    )
+
+    -- The same through `:RATelemetryResetAll`.
+    require("runtime-analysis.telemetry.command").setup()
+    local real_input, real_kit = vim.ui.input, package.loaded["ui.kit"]
+    package.loaded["ui.kit"] = {
+      input = function(opts)
+        opts.on_submit(backup_dir)
+      end,
+    }
+    vim.ui.input = function(_, on_input)
+      on_input(backup_dir)
+    end
+    local real_notify, said = vim.notify, {}
+    vim.notify = function(msg)
+      said[#said + 1] = msg
+    end
+    vim.cmd("RATelemetryResetAll")
+    vim.wait(200)
+    vim.notify = real_notify
+    vim.ui.input, package.loaded["ui.kit"] = real_input, real_kit
+    ok(table.concat(said, "\n"):find("NOT reset", 1, true), "failed backup: the reader is told")
+    loaded = store.load(ns_loaded, { dir = tmpdir })
+    eq(
+      loaded.functions.f and loaded.functions.f.calls,
+      before,
+      "failed backup: reset keeps the counts too"
+    )
+    setup_all.write_backup = real_write
+  end
 end

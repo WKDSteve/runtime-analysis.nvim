@@ -156,12 +156,18 @@ function M.run(run_opts)
         backed_up = M.write_backup(run_opts.backup_dir, candidate.namespace, existing)
       end
 
-      setup_one(candidate, run_opts.full == true)
+      -- A backup that was asked for and could not be written: leave the target as it is, the reset would
+      -- destroy the only copy.
+      local backup_failed = had_data and run_opts.backup_dir ~= nil and backed_up == nil
+      if not backup_failed then
+        setup_one(candidate, run_opts.full == true)
+      end
 
       results[#results + 1] = {
         namespace = candidate.namespace,
         had_data = had_data,
         backed_up = backed_up,
+        backup_failed = backup_failed or nil,
       }
     end
   end
@@ -179,16 +185,20 @@ function M.run(run_opts)
         if run_opts.backup_dir then
           backed_up = M.write_backup(run_opts.backup_dir, target.namespace, existing)
         end
-        local live = telemetry.get(target.namespace)
-        if live then
-          live.reset()
-        else
-          store.clear(target.namespace, cache_opts)
+        local backup_failed = run_opts.backup_dir ~= nil and backed_up == nil
+        if not backup_failed then
+          local live = telemetry.get(target.namespace)
+          if live then
+            live.reset()
+          else
+            store.clear(target.namespace, cache_opts)
+          end
         end
         results[#results + 1] = {
           namespace = target.namespace,
           had_data = true,
           backed_up = backed_up,
+          backup_failed = backup_failed or nil,
           dormant = true,
         }
       end

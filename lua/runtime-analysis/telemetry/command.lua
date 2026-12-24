@@ -846,14 +846,24 @@ local function do_setup_all(full, namespace)
       lib_inst.start({ profile_args = true, time = true })
     end
 
-    local backed_up, reset_dormant = 0, 0
+    local backed_up, reset_dormant, kept = 0, 0, {}
     for _, r in ipairs(results) do
       if r.backed_up then
         backed_up = backed_up + 1
       end
-      if r.dormant then
+      if r.backup_failed then
+        kept[#kept + 1] = r.namespace
+      elseif r.dormant then
         reset_dormant = reset_dormant + 1
       end
+    end
+    if #kept > 0 then
+      notify.error(
+        ("could not back up %s to %s -- left as they were, NOT reset"):format(
+          table.concat(kept, ", "),
+          backup_dir
+        )
+      )
     end
 
     -- "target(s)", not "plugin(s)": an `extra` entry is typically the
@@ -861,7 +871,7 @@ local function do_setup_all(full, namespace)
     -- called one.
     notify.info(
       ("set up %d target(s)%s%s (%s)%s"):format(
-        #results - reset_dormant,
+        #results - reset_dormant - #kept,
         lib_inst and " + lib.nvim" or "",
         reset_dormant > 0 and (", reset %d not loaded yet"):format(reset_dormant) or "",
         full and "full: deep + arguments + timing" or "each target's own configured policy",
@@ -932,22 +942,37 @@ local function do_reset_all(namespace)
 
   ---@param backup_dir string|nil
   local function proceed(backup_dir)
-    local backed_up = 0
+    local backed_up, kept = 0, {}
     for _, inst in ipairs(list) do
+      local failed = false
       if backup_dir then
         local existing = mod.load(inst.namespace, inst._cache_opts)
         if existing and next(existing.functions or {}) ~= nil then
           if setup_all.write_backup(backup_dir, inst.namespace, existing) then
             backed_up = backed_up + 1
+          else
+            failed = true
           end
         end
       end
-      inst.reset()
+      if failed then
+        kept[#kept + 1] = inst.namespace
+      else
+        inst.reset()
+      end
     end
 
+    if #kept > 0 then
+      notify.error(
+        ("could not back up %s to %s -- their data was NOT reset"):format(
+          table.concat(kept, ", "),
+          backup_dir
+        )
+      )
+    end
     notify.info(
       ("collected data cleared for %d instance(s)%s"):format(
-        #list,
+        #list - #kept,
         backed_up > 0 and (", backed up %d with existing data to %s"):format(backed_up, backup_dir)
           or ""
       )
