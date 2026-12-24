@@ -669,13 +669,20 @@ function M.prune(data, days)
   return dropped
 end
 
+---The oldest day bucket of a window of `days` calendar days that ends today: `days = 1` is today.
+---@param days integer
+---@return string day `YYYY-MM-DD`
+function M.window_start(days)
+  return os.date("%Y-%m-%d", os.time() - (days - 1) * 86400)
+end
+
 ---Sum the day buckets covering the last `days` days.
 ---@param data RA.Telemetry.Data
 ---@param days integer
 ---@return table<string, integer> calls_by_key
 ---@return integer total
 function M.since(data, days)
-  local cutoff = os.date("%Y-%m-%d", os.time() - days * 86400)
+  local cutoff = M.window_start(days)
   local out, total = {}, 0
   for day, keys in pairs(data.days or {}) do
     if day >= cutoff then
@@ -698,8 +705,8 @@ end
 ---@return table<string, integer> calls_by_key
 ---@return integer total
 function M.previous_window(data, days)
-  local older_cutoff = os.date("%Y-%m-%d", os.time() - (days * 2) * 86400)
-  local newer_cutoff = os.date("%Y-%m-%d", os.time() - days * 86400)
+  local older_cutoff = M.window_start(days * 2)
+  local newer_cutoff = M.window_start(days)
   local out, total = {}, 0
   for day, keys in pairs(data.days or {}) do
     if day >= older_cutoff and day < newer_cutoff then
