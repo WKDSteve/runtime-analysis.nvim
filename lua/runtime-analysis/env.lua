@@ -248,7 +248,7 @@ end
 ---A request with no placeholders at all resolves to an unchanged copy with
 ---no error, even with no environment selected — plain requests, the common
 ---case, are entirely unaffected by this feature existing.
----@param request { method: string, url: string, headers: table<string, string>, body: string? }
+---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
 ---@param opts? { root: string? } See `M.load_all`.
 ---@return { method: string, url: string, headers: table<string, string>, body: string? }? resolved
 ---@return string? err

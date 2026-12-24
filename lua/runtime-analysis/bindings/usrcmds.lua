@@ -315,7 +315,7 @@ end
 ---through unchanged. Mutually exclusive by construction (a request is
 ---marked as one or the other via a different header), so at most one
 ---branch below ever actually runs.
----@param request { method: string, url: string, headers: table<string, string>, body: string? }
+---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
 ---@param source_bufnr integer
 ---@return { method: string, url: string, headers: table<string, string>, body: string? }? request
 ---@return string? err

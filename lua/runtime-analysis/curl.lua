@@ -465,7 +465,7 @@ end
 ---inlining it now. A malformed multipart body (no `boundary=`) falls back
 ---to `--data-raw` with the literal, unresolved text — a degraded but
 ---accurate export beats silently dropping the body.
----@param request { method: string, url: string, headers: table<string, string>, body: string? }
+---@param request { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }
 ---@return string
 function M.format(request)
   local parts = { "curl " .. shq(request.url) }
@@ -507,7 +507,7 @@ function M.format(request)
 
   if flags then
     for i, flag in ipairs(flags) do
-      parts[#parts + 1] = (literal[i] and "--form-string " or "-F ") .. shq(flag)
+      parts[#parts + 1] = (literal and literal[i] and "--form-string " or "-F ") .. shq(flag)
     end
   elseif request.body then
     parts[#parts + 1] = "--data-raw " .. shq(request.body)

@@ -156,7 +156,7 @@ local function sole_content_lines(lines, boundary)
   local first, count = nil, 0
 
   local function close()
-    if count == 1 then
+    if first and count == 1 then
       sole[first] = true
     end
     first, count = nil, 0
