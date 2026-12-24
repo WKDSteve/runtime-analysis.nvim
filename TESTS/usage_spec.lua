@@ -148,4 +148,16 @@ return function(H)
     usage.stop()
     eq(vim.keymap.set, original, "vim.keymap.set is restored exactly after stop()")
   end
+
+  -- `%` is a range too: `:%s/...` counts as `s`.
+  do
+    usage.start({ persist = false })
+    vim.api.nvim_feedkeys(
+      vim.api.nvim_replace_termcodes(":%s/zz_no_match//e<CR>", true, false, true),
+      "x",
+      false
+    )
+    eq(usage.report().total_calls, 1, "a command with a `%` range is counted")
+    usage.stop()
+  end
 end

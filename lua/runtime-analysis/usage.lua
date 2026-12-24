@@ -112,7 +112,7 @@ end
 ---@param line string
 ---@return string?
 local function command_name(line)
-  return line:match("^%s*[%d,.$'<>%+%-]*%s*(%a[%w_]*)")
+  return line:match("^%s*[%d,.$'<>%+%-%%]*%s*(%a[%w_]*)")
 end
 
 ---Start counting. Idempotent — a second call while already running is a
