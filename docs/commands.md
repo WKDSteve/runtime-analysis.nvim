@@ -292,7 +292,10 @@ any option whose name looks like a secret (`token`, `key`, `auth`, ...).
 Opens a `vim.ui.select` picker (whichever picker UI is already configured
 — telescope, fzf-lua, snacks, or Neovim's own default) over every send
 this project has recorded, newest first, formatted as `date  status
-duration  size  METHOD url`. Picking one calls `M.open_request({"METHOD url", ""})` —
+duration  size  METHOD url`. A send without an answer shows the start of its
+reason in place of the status, on one line and ten columns wide (`curl: (7)…`);
+the whole message is what the response window showed, what the history file
+(`history.data_path()`) keeps and what `:RA transcript` writes. Picking one calls `M.open_request({"METHOD url", ""})` —
 exactly docmap.nvim's own Endpoints-mode integration, since a
 history entry *is*, by design, exactly that much information and no more.
 A secret query value is stored as `<redacted>` (see below): type it in again

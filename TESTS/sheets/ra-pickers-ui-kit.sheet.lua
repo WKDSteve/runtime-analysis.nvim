@@ -1,8 +1,8 @@
 -- `:RA history` and `:RA env` in the real chooser window of ui.nvim (ui.kit) (task
--- runtime-analysis.nvim/abnahme-runde-runtime-analysis-nvim-im-echten-editor). Three recorded sends of different
--- widths: status or note, duration, size, method and URL stand in the same cells on every row, and the row that is
--- picked is the one that is used. The steps are the same on every engine (_pickers.lua). No `feature`: the engine is
--- no dependency of this repository, so it is a skip on CI.
+-- runtime-analysis.nvim/abnahme-runde-runtime-analysis-nvim-im-echten-editor). Four recorded sends of different
+-- widths, one of them failed with curl's message: status or note, duration, size, method and URL stand in the same
+-- cells on every row, and the row that is picked is the one that is used. The steps are the same on every engine
+-- (_pickers.lua). No `feature`: the engine is no dependency of this repository, so it is a skip on CI.
 return {
   id = "runtime-analysis.pickers-ui-kit",
   title = ":RA history and :RA env in the real window of ui.nvim (ui.kit): rows in columns, the picked one is used",
@@ -19,11 +19,12 @@ return {
       lua = [[local sheets = vim.fn.getcwd() .. "/TESTS/sheets/"
         dofile(sheets .. "_helpers.lua"); _G.boot()
         dofile(sheets .. "_pickers.lua").use("kit")]],
-      note = "the plugin, the chooser and three recorded sends",
+      note = "the plugin, the chooser and four recorded sends",
     },
     { input = ":RA history<CR>" },
     {
       wait = [[P.rows_stand({
+        "  curl: (7)…     3 ms         -  PUT    http://127.0.0.1:1/",
         "  200            7 ms      11 B  GET    http://127.0.0.1/ok",
         "  404         1234 ms    4.2 KB  POST   http://127.0.0.1/items",
         "  cancelled         -         -  DELETE http://127.0.0.1/slow",
@@ -31,7 +32,7 @@ return {
       timeout = 45000,
       note = "one row per send with its duration and size, the columns in the same cells on every row",
     },
-    { input = "j", note = "to the send in the middle" },
+    { input = "jj", note = "to the third row" },
     { wait = [[vim.api.nvim_get_current_line():find("/items", 1, true) ~= nil]] },
     { input = "<CR>" },
     {
@@ -40,6 +41,10 @@ return {
       note = "it, and not another row, is open as a request",
     },
     { expect = [[vim.bo.filetype == "http" and #_G.served == 0]], note = "nothing was sent" },
+    {
+      expect = [[require("runtime-analysis.history").list()[1].note == P.failure]],
+      note = "the history still has the whole message of the failed send",
+    },
     { input = ":RA env<CR>" },
     {
       wait = [[P.shows("dev", "prod", "select environment (current: none)")]],
