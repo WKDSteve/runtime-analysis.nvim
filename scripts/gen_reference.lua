@@ -92,6 +92,14 @@ local function parse_function_block(block)
     elseif tag == "return" then
       local type_, desc = split_type(rest)
       last = { type = type_, desc = desc }
+      -- `<type> name # text` as LuaLS reads it: the first word is the name,
+      -- unless a `#` says the description starts right after the type.
+      if not vim.trim(rest:sub(#type_ + 1)):match("^#") then
+        local name, tail = desc:match("^([%a_][%w_]*)(.*)$")
+        if name and (tail == "" or tail:match("^%s")) then
+          last.name, last.desc = name, (vim.trim(tail):gsub("^#%s*", ""))
+        end
+      end
       out.returns[#out.returns + 1] = last
     elseif tag then
       last = nil
@@ -138,7 +146,10 @@ local function parse_module(path)
   local lines = read_lines(path)
   local out = {}
   for i, line in ipairs(lines) do
-    local name = line:match("^function M%.([%w_]+)%s*%(")
+    local sep, name = line:match("^function M([%.:])([%w_]+)%s*%(")
+    if not name then
+      sep, name = ".", line:match("^M%.([%w_]+)%s*=%s*function%s*%(")
+    end
     if name and name:sub(1, 1) ~= "_" then
       local head, j = line, i
       while not head:find(")", 1, true) do
@@ -148,14 +159,14 @@ local function parse_module(path)
       local args = vim.trim(head:match("%((.-)%)"))
       local doc = parse_function_block(block_above(lines, i))
       if not doc.internal then
-        out[#out + 1] = { name = name, args = args, doc = doc }
+        out[#out + 1] = { name = name, sep = sep, args = args, doc = doc }
       end
     end
-    local alias = line:match("^M%.([%w_]+)%s*=")
+    local alias = not name and line:match("^M%.([%w_]+)%s*=")
     if alias and alias:sub(1, 1) ~= "_" then
       local type_, doc = parse_exported(block_above(lines, i))
       if type_ and not doc.internal then
-        out[#out + 1] = { name = alias, type = type_, doc = doc }
+        out[#out + 1] = { name = alias, sep = ".", type = type_, doc = doc }
       end
     end
   end
@@ -365,7 +376,7 @@ function M.render(root)
     for _, fn in ipairs(parse_module(root .. "/" .. rel)) do
       local short = name:match("[^.]+$")
       local heading = fn.args and ("%s(%s)"):format(fn.name, fn.args) or fn.name
-      out[#out + 1] = ("#### `%s.%s`"):format(short, heading)
+      out[#out + 1] = ("#### `%s%s%s`"):format(short, fn.sep, heading)
       out[#out + 1] = ""
       add_prose(out, fn.doc.prose)
       if fn.type then
@@ -386,7 +397,7 @@ function M.render(root)
         out[#out + 1] = "Returns:"
         out[#out + 1] = ""
         for _, r in ipairs(fn.doc.returns) do
-          out[#out + 1] = item(nil, r.type, false, r.desc)
+          out[#out + 1] = item(r.name, r.type, false, r.desc)
           mentioned(r.type, seeds)
         end
         out[#out + 1] = ""
@@ -435,8 +446,9 @@ function M.is_current(root)
 end
 
 -- Run as a script; `dofile` from the spec only takes the table.
-if arg and arg[0] and arg[0]:gsub("\\", "/"):match("scripts/gen_reference%.lua$") then
-  local script = vim.fn.fnamemodify(arg[0], ":p"):gsub("\\", "/")
+-- The full path decides: started from inside scripts/, arg[0] is the bare file name.
+local script = arg and arg[0] and vim.fn.fnamemodify(arg[0], ":p"):gsub("\\", "/")
+if script and script:match("/scripts/gen_reference%.lua$") then
   local root = script:match("^(.*)/scripts/gen_reference%.lua$")
   if arg[1] == "--check" then
     if M.is_current(root) then

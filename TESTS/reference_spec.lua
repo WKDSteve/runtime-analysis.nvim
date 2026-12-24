@@ -43,9 +43,56 @@ return function(H)
   H.ok(generator.is_current(copy), "the unchanged copy is current")
   local rel = "lua/runtime-analysis/bench.lua"
   local lines = H.read_lines(copy .. "/" .. rel)
-  table.insert(lines, "---A function the reference has never seen.")
-  table.insert(lines, "function M.added_later() end")
-  put(rel, table.concat(lines, "\n") .. "\n")
-  H.eq(generator.is_current(copy), false, "a new public function makes the reference stale")
+  local original = table.concat(lines, "\n") .. "\n"
+  -- Every way a module can declare a public function makes the file stale.
+  for _, declaration in ipairs({
+    "function M.added_later() end",
+    "function M:added_method() end",
+    "M.assigned_later = function(a) end",
+  }) do
+    put(rel, original .. "---A function the reference has never seen.\n" .. declaration .. "\n")
+    H.eq(generator.is_current(copy), false, "stale after: " .. declaration)
+  end
+
+  -- A return entry: the name is code of its own, a `#` is not part of the text.
+  put(
+    rel,
+    original
+      .. "---@return integer count  number of them\n"
+      .. "---@return string|nil err  # why not\n"
+      .. "---@return boolean # whether it worked\n"
+      .. "function M.added_later() end\n"
+  )
+  local rendered = generator.render(copy)
+  for _, entry in ipairs({
+    "- `count` `integer` — number of them",
+    "- `err` `string|nil` — why not",
+    "- `boolean` — whether it worked",
+  }) do
+    H.ok(rendered:find("\n" .. entry .. "\n", 1, true), "return entry: " .. entry)
+  end
+
+  -- An indented example outside a code fence is run together into one paragraph.
+  local fenced, previous = false, ""
+  for n, line in ipairs(want) do
+    if line:match("^%s*```") then
+      fenced = not fenced
+    end
+    H.ok(
+      fenced or previous ~= "" or not line:match("^  +%S"),
+      ("unfenced indented block at line %d: %s"):format(n, line)
+    )
+    previous = line
+  end
+
+  -- `--check` from inside scripts/ checks as well; it used to say nothing and exit 0.
+  local generator_rel = "scripts/gen_reference.lua"
+  local f = assert(io.open(root .. "/" .. generator_rel, "rb"))
+  put(generator_rel, f:read("*a"))
+  f:close()
+  local command = { vim.v.progpath, "-n", "-i", "NONE", "--headless", "-u", "NONE" }
+  vim.list_extend(command, { "-l", "gen_reference.lua", "--check" })
+  local run = vim.system(command, { cwd = copy .. "/scripts" }):wait(30000)
+  H.eq(run.code, 1, "--check from scripts/ reports the stale file")
   vim.fn.delete(copy, "rf")
 end

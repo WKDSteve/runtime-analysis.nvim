@@ -103,7 +103,7 @@ Parameters:
 
 Returns:
 
-- `boolean` — started
+- `started` `boolean`
 
 #### `startup.stop()`
 
@@ -119,9 +119,9 @@ The collected timeline as report lines.
 
 Returns:
 
-- `string[]` — lines
-- `integer` — count  number of stalls
-- `number` — total_ms  total blocked time
+- `lines` `string[]`
+- `count` `integer` — number of stalls
+- `total_ms` `number` — total blocked time
 
 #### `startup.report()`
 
@@ -129,7 +129,7 @@ Stop the run and present the timeline (notification plus log file).
 
 Returns:
 
-- `string[]` — lines
+- `lines` `string[]`
 
 #### `startup.reset()`
 
@@ -165,8 +165,8 @@ Parameters:
 
 Returns:
 
-- `{ name: string, kind: RA.Startup.Profile.Kind, ms: number }[]` — entries
-- `number` — total_ms  The run's last clock value — the startup itself.
+- `entries` `{ name: string, kind: RA.Startup.Profile.Kind, ms: number }[]`
+- `total_ms` `number` — The run's last clock value — the startup itself.
 
 #### `profile.aggregate(runs, opts)`
 
@@ -269,7 +269,7 @@ Parameters:
 
 Returns:
 
-- `table<string, true>?` — keys `nil` when nothing is loaded at `package.loaded[module_id]` at all (a module returning a function is loaded: empty set) — a real table with fewer entries (possibly zero) is a different, meaningful answer: loaded, but nothing function-shaped survived (an aggregate of pure data, say).
+- `keys` `table<string, true>?` — `nil` when nothing is loaded at `package.loaded[module_id]` at all (a module returning a function is loaded: empty set) — a real table with fewer entries (possibly zero) is a different, meaningful answer: loaded, but nothing function-shaped survived (an aggregate of pure data, say).
 
 #### `loaded.is_loaded(module_id)`
 
@@ -310,7 +310,7 @@ Parameters:
 
 Returns:
 
-- `string|nil` — saved_name `nil` when `prefix` is invalid, or nothing under it is loaded at all.
+- `saved_name` `string|nil` — `nil` when `prefix` is invalid, or nothing under it is loaded at all.
 
 #### `loaded.list_snapshots(prefix)`
 
@@ -353,7 +353,7 @@ Parameters:
 
 Returns:
 
-- `integer` — evicted
+- `evicted` `integer`
 
 ### `runtime-analysis.bench`
 
@@ -377,8 +377,8 @@ Parameters:
 
 Returns:
 
-- `RA.Bench.Result|nil` — result `nil` when `candidates` is empty, or any entry is missing a `name`/`fn`.
-- `string|nil` — err Set only when `result` is `nil`.
+- `result` `RA.Bench.Result|nil` — `nil` when `candidates` is empty, or any entry is missing a `name`/`fn`.
+- `err` `string|nil` — Set only when `result` is `nil`.
 
 #### `bench.lines(result)`
 
@@ -508,7 +508,7 @@ Parameters:
 
 Returns:
 
-- `RA.Telemetry.Instance|nil` — instance  # nil when nothing of `main` is loaded yet
+- `instance` `RA.Telemetry.Instance|nil` — nil when nothing of `main` is loaded yet
 
 #### `telemetry.instances()`
 
@@ -565,7 +565,7 @@ Parameters:
 
 Returns:
 
-- `string|nil` — saved_name `nil` when nothing could be captured at all (no live instance and nothing was ever persisted for `namespace`).
+- `saved_name` `string|nil` — `nil` when nothing could be captured at all (no live instance and nothing was ever persisted for `namespace`).
 
 #### `telemetry.list_snapshots(namespace, opts)`
 
@@ -669,10 +669,10 @@ Parameters:
 
 Returns:
 
-- `string[]` — written  # Markdown paths written, one per exported namespace
-- `string[]` — failed   # namespaces that had data but could not be written
-- `string[]` — json_written  # the `<ns>.json` beside each Markdown file (empty with `json = false`)
-- `string|nil` — manifest  # the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
+- `written` `string[]` — Markdown paths written, one per exported namespace
+- `failed` `string[]` — namespaces that had data but could not be written
+- `json_written` `string[]` — the `<ns>.json` beside each Markdown file (empty with `json = false`)
+- `manifest` `string|nil` — the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
 
 #### `telemetry.set_export_exclude(list)`
 
@@ -742,7 +742,7 @@ Parameters:
 
 Returns:
 
-- `string[]` — namespaces
+- `namespaces` `string[]`
 
 #### `telemetry.status_reports(opts)`
 
@@ -784,19 +784,19 @@ instance" has one real function to call instead of reaching into
 
 Returns:
 
-- `integer` — started
+- `started` `integer`
 
 #### `telemetry.flush_all()`
 
 Returns:
 
-- `integer` — flushed
+- `flushed` `integer`
 
 #### `telemetry.stop_all()`
 
 Returns:
 
-- `integer` — stopped
+- `stopped` `integer`
 
 #### `telemetry.disable(namespace)`
 
@@ -1011,6 +1011,7 @@ several unrelated top-level prefixes -- `config`, `bindings`, `lsp`, ...),
 so the caller states its prefixes outright instead of anything here
 deriving them.
 
+```lua
   extra = {
     {
       namespace = "nvim-config",
@@ -1018,6 +1019,7 @@ deriving them.
       profile_args = true,
     },
   }
+```
 
 WHY `mains` IS A LIST AND `LazyPluginOpts` HAS NO EQUIVALENT
 A plugin is one root module by construction (that is what `lazy.core.

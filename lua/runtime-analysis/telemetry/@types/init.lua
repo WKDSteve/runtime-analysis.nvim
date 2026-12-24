@@ -335,6 +335,7 @@
 ---so the caller states its prefixes outright instead of anything here
 ---deriving them.
 ---
+---```lua
 ---   extra = {
 ---     {
 ---       namespace = "nvim-config",
@@ -342,6 +343,7 @@
 ---       profile_args = true,
 ---     },
 ---   }
+---```
 ---
 ---WHY `mains` IS A LIST AND `LazyPluginOpts` HAS NO EQUIVALENT
 ---A plugin is one root module by construction (that is what `lazy.core.
