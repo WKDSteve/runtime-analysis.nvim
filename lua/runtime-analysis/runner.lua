@@ -16,6 +16,7 @@
 local curl = require("lib.nvim.net.curl")
 local json_encode = require("lib.lua.json.encode")
 local null = require("lib.lua.null")
+local is_windows = require("lib.nvim.cross.platform.is_windows")
 local shape = require("runtime-analysis.shape")
 local uv = vim.uv or vim.loop
 
@@ -180,11 +181,26 @@ local function format_response(resp, duration_ms)
     }
 end
 
+---The longest body that goes into curl's config. Older curl versions read at most 100 KiB per line of it, and
+---escaping can double a body: up to this size it fits whatever the version and the content.
+local CONFIG_BODY_MAX = 48 * 1024
+
+---Whether curl's config can carry `body`. It cannot hold a NUL byte, and Windows ends it at a Ctrl-Z.
+---@internal
+---@param body string
+---@return boolean
+local function fits_config(body)
+  return #body <= CONFIG_BODY_MAX
+    and not body:find("%z")
+    and not (is_windows() and body:find("\26", 1, true) ~= nil)
+end
+
 ---How `body` reaches curl. A request body is data, never an argument: a command line ends at the first
 ---NUL byte (a binary upload was cut off), a leading "@" means "read this file" to curl (a body could make
 ---it send a local file), a long one does not start the process, and every other process on the machine can
----read it. So it goes through stdin. With a credential header stdin already carries curl's config; then the
----body goes through a temporary file, in Neovim's own temp directory (private to the user).
+---read it. So it goes through stdin. With a credential header stdin carries curl's config, and the body is a
+---line of it (`lib.nvim.net.curl`); one the config cannot carry (`fits_config`) goes through a temporary file,
+---in Neovim's own temp directory (private to the user).
 ---@internal
 ---@param headers table<string, string>
 ---@param body string?
@@ -199,7 +215,7 @@ local function body_options(headers, body)
   for name in pairs(headers or {}) do
     has_secret = has_secret or curl.is_secret_header(name)
   end
-  if not has_secret then
+  if not has_secret or fits_config(body) then
     return { body = body, body_stdin = true }
   end
   local path = vim.fn.tempname()
@@ -294,7 +310,12 @@ function M.run_async(request, cb)
     if temp_path then
       os.remove(temp_path)
     end
-    fail(tostring(start_err))
+    local message = tostring(start_err)
+    if message:find("body_stdin cannot be combined", 1, true) then
+      message =
+        "this lib.nvim is too old to send a body next to a credential header: update lib.nvim"
+    end
+    fail(message)
   end
 end
 

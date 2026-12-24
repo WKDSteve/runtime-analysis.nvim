@@ -45,6 +45,7 @@ local MIN_NVIM = { 0, 11, 0 }
 ---@type string[]
 local DEPS = {
   "lib.nvim.net.curl",
+  "lib.nvim.cross.platform.is_windows",
   "lib.nvim.cache.disk",
   "lib.nvim.fs.project_key",
   "lib.nvim.fs.find_root",
