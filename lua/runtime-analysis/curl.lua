@@ -179,6 +179,46 @@ for _, f in ipairs({
   BOOL_FLAGS[f] = true
 end
 
+---Split a cluster of short flags the way curl reads it: `-sXPUT` is `-s`, then `-X` with the value
+---`PUT`. A letter that takes a value takes the rest of the token, or the next token when nothing is
+---left. A cluster with a letter this module does not know stays whole.
+---@internal
+---@param tokens string[]
+---@return string[]
+local function split_clusters(tokens)
+  local out = {}
+  local raw_value = false
+  for _, tok in ipairs(tokens) do
+    local parts
+    if not raw_value and tok:find("^%-[^%-].") then
+      parts = {}
+      for i = 2, #tok do
+        local flag = "-" .. tok:sub(i, i)
+        if VALUE_FLAGS[flag] then
+          parts[#parts + 1] = flag
+          if i < #tok then
+            parts[#parts + 1] = tok:sub(i + 1)
+          end
+          break
+        elseif BOOL_FLAGS[flag] then
+          parts[#parts + 1] = flag
+        else
+          parts = nil
+          break
+        end
+      end
+    end
+    if parts then
+      vim.list_extend(out, parts)
+      raw_value = VALUE_FLAGS[parts[#parts]] ~= nil
+    else
+      out[#out + 1] = tok
+      raw_value = not raw_value and VALUE_FLAGS[tok] ~= nil
+    end
+  end
+  return out
+end
+
 ---Parse a pasted `curl` command line into the same request shape
 ---`runtime-analysis.parse.parse` returns.
 ---@param cmd string
@@ -197,6 +237,7 @@ function M.parse(cmd)
   if #tokens == 0 then
     return nil, "empty curl command"
   end
+  tokens = split_clusters(tokens)
 
   local url
   local method

@@ -226,4 +226,15 @@ curl 'https://api.example.com/users' \
     ok(cmd:find("--form-string 'b=<tag/>'", 1, true), "export: and a literal <")
     ok(cmd:find("-F 'f=@./file.bin'", 1, true), "export: a file reference stays -F")
   end
+
+  -- A short flag's value may be written against its letter, also at the end of a cluster.
+  do
+    local req = curl.parse("curl -XDELETE -H'X-A: 1' -d'k=v' http://x")
+    eq(req.method, "DELETE", "import: -XDELETE is the method")
+    eq(req.headers["X-A"], "1", "import: an attached -H")
+    eq(req.body, "k=v", "import: an attached -d")
+    eq(curl.parse("curl -sSLXPUT http://x").method, "PUT", "import: at the end of a cluster")
+    eq(curl.parse("curl -sX PUT http://x").method, "PUT", "import: value in the next token")
+    eq(curl.parse("curl -sX PUT http://x").url, "http://x", "import: and it is not the url")
+  end
 end
