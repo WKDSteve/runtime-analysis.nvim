@@ -613,9 +613,14 @@ local function browse_history(ra)
 
   ---@param e RA.History.Entry
   local function format_item(e)
-    local outcome = e.status and tostring(e.status) or (e.note or "?")
+    -- One line and one column width, whatever the note holds: curl's own message is long and ends in a newline,
+    -- which moved the columns, or made a second row (of nothing) in a picker that lists lines. The entry keeps it.
+    local safe, width = require("lib.lua.strings.safe"), require("lib.lua.strings.width")
+    local outcome = e.status and tostring(e.status)
+      or safe.one_line(vim.trim(tostring(e.note or "?")))
+    outcome = width.pad_end(width.truncate(outcome, 10, { ellipsis = "…" }), 10)
     local traffic = require("runtime-analysis.traffic")
-    return ("%s  %-10s %8s %9s  %-6s %s"):format(
+    return ("%s  %s %8s %9s  %-6s %s"):format(
       os.date("%Y-%m-%d %H:%M", e.at),
       outcome,
       traffic.format_ms(e.duration_ms),

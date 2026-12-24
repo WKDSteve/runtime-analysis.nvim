@@ -661,6 +661,59 @@ return function(H)
     vim.api.nvim_buf_delete(export_buf, { force = true })
   end
 
+  -- A send without an answer keeps its whole reason in the history, but a row of `:RA history` is one line with the
+  -- columns where the other rows have them. curl's message ends in a newline.
+  do
+    local history = require("runtime-analysis.history")
+    history.clear()
+    local message =
+      "curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn't connect to server\n"
+    local notes = {
+      message,
+      "\r\n\tcut\27[31m\nnext line",
+      "\194\155\226\128\174x",
+      "größer als die Spalte",
+      "cancelled",
+    }
+    history.record("GET", "http://127.0.0.1/ok", 200)
+    for _, note in ipairs(notes) do
+      history.record("GET", "http://127.0.0.1/ok", nil, note)
+    end
+
+    local rows = {}
+    local ui_select = vim.ui.select
+    vim.ui.select = function(items, opts, on_choice)
+      for i, item in ipairs(items) do
+        rows[#items - i + 1] = opts.format_item(item) -- oldest first
+      end
+      on_choice(nil)
+    end
+    local ran, run_err = pcall(vim.cmd, "RA history")
+    vim.ui.select = ui_select
+    ok(ran, "usrcmds: :RA history ran: " .. tostring(run_err))
+
+    local outcomes = {}
+    for i, row in ipairs(rows) do
+      ok(
+        row:find("[%z\1-\31\127]") == nil,
+        "usrcmds: no control character in the row " .. vim.inspect(row)
+      )
+      eq(
+        vim.fn.strdisplaywidth(row),
+        vim.fn.strdisplaywidth(rows[1]),
+        "usrcmds: every row of :RA history is as wide as the others: " .. vim.inspect(row)
+      )
+      outcomes[i] = vim.trim(vim.fn.strcharpart(row, 18, 10))
+    end
+    same(
+      outcomes,
+      { "200", "curl: (7)…", "cut?[31m", "??x", "größer al…", "cancelled" },
+      "usrcmds: the start of the reason, on one line"
+    )
+    eq(history.list()[5].note, message, "usrcmds: the history keeps the whole message")
+    history.clear()
+  end
+
   -- A JSON answer: `:RA send` hands duration, size and shape to the history
   -- (never the body), and `:RA traffic` shows them per endpoint.
   do

@@ -141,6 +141,5 @@ return {
   judge = { "the response window reads well (status line, headers, the pretty-printed body)" },
   manual = {
     "`:RA transcript on` / `off` (needs mdview)",
-    "`:RA history` with a failed send (curl's whole message is its note): its row in the real picker",
   },
 }
