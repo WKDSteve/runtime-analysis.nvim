@@ -100,7 +100,8 @@ function M.parse(lines)
       return nil, ("malformed header line %d: %q"):format(i, line)
     end
     if name:lower() == "auth" then
-      if value:find("{{", 1, true) then
+      -- The same pattern `env` substitutes: only then does a later step come to encode it.
+      if value:find("{{%s*[%w_.%-]+%s*}}") then
         headers["Authorization"] = value
         auth_shorthand = true
       else
