@@ -3,8 +3,9 @@
 -- object and a route that answers an array, with a query) and one that fails (`GET http://127.0.0.1:1/`, nothing
 -- listens there): `:RA traffic` lists one row per endpoint without the query, names the limit ("never content") and
 -- shows the shapes (`array<object>`; a body with many keys shows its content type); the history file holds no value of an answer. No key: GitHub
--- answers these reads unauthenticated (60 an hour). The map-shaped answer (`+N opaque`) and the look of the
--- columns stay by hand. No `feature`: it is a skip on CI.
+-- answers these reads unauthenticated (60 an hour). The look of the columns stays by hand; the map-shaped
+-- answer (`+N opaque`) is ra-traffic-map, :RA history in the real pickers is ra-pickers-*. No `feature`: it is a skip
+-- on CI.
 --
 -- Runs only with:  testing sheets run --live --sheet runtime-analysis.live-api --root <runtime-analysis.nvim>
 return {
@@ -82,8 +83,4 @@ return {
     },
   },
   judge = { "the columns of :RA traffic stand cleanly under each other" },
-  manual = {
-    "a map-shaped answer (keys are IDs or tokens): :RA traffic shows +N opaque and the history file holds none of the keys",
-    ":RA history in the real picker (ui.kit, telescope, fzf-lua, snacks): duration and size per line, nothing shifted",
-  },
 }

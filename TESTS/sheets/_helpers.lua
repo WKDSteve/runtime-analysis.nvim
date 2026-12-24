@@ -3,7 +3,8 @@
 -- the project root. The directory is in the spec's @cache-inputs, so a change here re-runs the sheets.
 --
 -- The plugin runs for real. The HTTP runner talks to a tiny server this editor itself listens on
--- (127.0.0.1, a free port): GET /ok answers 200 with a JSON body, /slow never answers (for :RA cancel).
+-- (127.0.0.1, a free port): GET /ok answers 200 with a JSON body, /map with one whose keys are data (`_G.MAP_KEYS`),
+-- /slow never answers (for :RA cancel).
 
 vim.o.swapfile = false
 vim.opt.shortmess:append("I")
@@ -101,6 +102,15 @@ function _G.choose(pick)
   end
 end
 
+---The keys of the answer of /map that are IDs and tokens, not field names: nothing may store them.
+_G.MAP_KEYS = {
+  "550e8400-e29b-41d4-a716-446655440000",
+  "9f86d081884c7d659a2feaa0c55ad015",
+  "user_1234567",
+  "eyJhbGciOiJIUzI1NiJ9",
+  "4711",
+}
+
 local uv = vim.uv or vim.loop
 
 ---Start the server, write a project with two environments, cd into it and set the plugin up.
@@ -138,12 +148,20 @@ function _G.boot()
         _G.held[#_G.held + 1] = client
         return
       end
+      local body = '{"ok":true}'
+      if first:find("/map", 1, true) then
+        local answer = { name = "map", total = #_G.MAP_KEYS }
+        for i, key in ipairs(_G.MAP_KEYS) do
+          answer[key] = { seat = i }
+        end
+        body = vim.json.encode(answer)
+      end
       client:write(table.concat({
         "HTTP/1.1 200 OK",
         "Content-Type: application/json",
         "Connection: close",
         "",
-        '{"ok":true}',
+        body,
       }, "\r\n"))
       client:shutdown(function()
         client:close()
