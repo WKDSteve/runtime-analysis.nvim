@@ -134,6 +134,48 @@ local function format_response(resp, duration_ms)
     }
 end
 
+---A body this long stays out of curl's command line (Windows caps one at 32 K characters).
+local MAX_ARGV_BODY = 8000
+
+---How `body` reaches curl. A request body is data, never an argument: a command line ends at the first
+---NUL byte (a binary upload was cut off), a leading "@" means "read this file" to curl (a body could make
+---it send a local file), and a long one does not start the process. So it goes through stdin. With a
+---credential header stdin already carries curl's config; then a body with one of those three traits goes
+---through a temporary file.
+---@internal
+---@param headers table<string, string>
+---@param body string?
+---@return table opts Fields to merge into the `fetch_raw` options
+---@return string? temp_path File to delete once curl is done
+---@return string? err
+local function body_options(headers, body)
+  if not body then
+    return {}
+  end
+  local has_secret = false
+  for name in pairs(headers or {}) do
+    has_secret = has_secret or curl.is_secret_header(name)
+  end
+  if not has_secret then
+    return { body = body, body_stdin = true }
+  end
+  if not (body:find("%z") or body:sub(1, 1) == "@" or #body > MAX_ARGV_BODY) then
+    return { body = body }
+  end
+  local path = vim.fn.tempname()
+  local file, open_err = io.open(path, "wb")
+  if not file then
+    return {}, nil, "could not write the request body: " .. tostring(open_err)
+  end
+  local written, write_err = file:write(body)
+  local closed, close_err = file:close()
+  if not (written and closed) then
+    os.remove(path)
+    return {}, nil, "could not write the request body: " .. tostring(write_err or close_err)
+  end
+  return { body_file = path }, path
+end
+
 ---Run `request` without blocking and hand response lines ready for `view.lua` to `cb`,
 ---or an error string when curl itself failed (unreachable host, timeout): a different
 ---failure shape from a real-but-unwelcome HTTP status, which is not an error at all, a
@@ -161,13 +203,29 @@ end
 ---@param cb fun(lines: string[]?, err: string?, meta: RA.Runner.Meta)
 function M.run_async(request, cb)
   local start = uv.hrtime()
-  curl.fetch_raw(request.url, {
-    method = request.method,
-    headers = request.headers,
-    body = request.body,
-  }, function(ok, resp)
+  ---@param err string
+  local function fail(err)
+    vim.schedule(function()
+      cb(nil, err, { duration_ms = elapsed_ms(start) })
+    end)
+  end
+
+  local opts, temp_path, body_err = body_options(request.headers, request.body)
+  if body_err then
+    fail(body_err)
+    return
+  end
+  opts.method = request.method
+  opts.headers = request.headers
+
+  -- `fetch_raw` raises when the process cannot be started (no curl, a command line too long): that is a
+  -- failed request like any other, not an error inside the caller.
+  local started, start_err = pcall(curl.fetch_raw, request.url, opts, function(ok, resp)
     local duration_ms = elapsed_ms(start)
     vim.schedule(function()
+      if temp_path then
+        os.remove(temp_path)
+      end
       if not ok then
         -- `resp` is the error string in this branch too, same contract
         -- `fetch_raw` documents.
@@ -180,6 +238,12 @@ function M.run_async(request, cb)
       cb(lines, nil, meta)
     end)
   end)
+  if not started then
+    if temp_path then
+      os.remove(temp_path)
+    end
+    fail(tostring(start_err))
+  end
 end
 
 return M
