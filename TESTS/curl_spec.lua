@@ -196,4 +196,34 @@ curl 'https://api.example.com/users' \
       "format: no boundary= falls back to --data-raw rather than dropping the body"
     )
   end
+
+  -- Export of a multipart request: curl writes its own Content-Type (with its own boundary), and a
+  -- literal field starting with "@" or "<" must not make it read a local file.
+  do
+    local cmd = curl.format({
+      method = "POST",
+      url = "http://x",
+      headers = { ["Content-Type"] = "multipart/form-data; boundary=B", ["X-A"] = "1" },
+      body = table.concat({
+        "--B",
+        'Content-Disposition: form-data; name="a"',
+        "",
+        "@secret",
+        "--B",
+        'Content-Disposition: form-data; name="b"',
+        "",
+        "<tag/>",
+        "--B",
+        'Content-Disposition: form-data; name="f"',
+        "",
+        "< ./file.bin",
+        "--B--",
+      }, "\n"),
+    })
+    ok(not cmd:find("boundary=B", 1, true), "export: no stale boundary header next to -F")
+    ok(cmd:find("-H 'X-A: 1'", 1, true), "export: other headers stay")
+    ok(cmd:find("--form-string 'a=@secret'", 1, true), "export: a literal @ is a form string")
+    ok(cmd:find("--form-string 'b=<tag/>'", 1, true), "export: and a literal <")
+    ok(cmd:find("-F 'f=@./file.bin'", 1, true), "export: a file reference stays -F")
+  end
 end

@@ -231,13 +231,15 @@ end
 ---@param content_type string
 ---@return string[]? flags
 ---@return string? err set only when `boundary=` is missing from `content_type`
+---@return table<integer, true>? literal The flags holding literal text that starts with "@" or "<": curl
+---reads a file for those under `-F`, so they belong to `--form-string`.
 function M.to_curl_flags(body, content_type)
   local boundary = extract_boundary(content_type)
   if not boundary then
     return nil, "multipart/form-data with no boundary= in Content-Type"
   end
 
-  local flags = {}
+  local flags, literal = {}, {}
   for _, part in ipairs(parse_parts(body, boundary)) do
     local name, filename = part_identity(part)
     if name then
@@ -254,11 +256,14 @@ function M.to_curl_flags(body, content_type)
         flags[#flags + 1] = spec
       else
         flags[#flags + 1] = ("%s=%s"):format(name, content)
+        if content:find("^[@<]") then
+          literal[#flags] = true
+        end
       end
     end
   end
 
-  return flags, nil
+  return flags, nil, literal
 end
 
 return M
