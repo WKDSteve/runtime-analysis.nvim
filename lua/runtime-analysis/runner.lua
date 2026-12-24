@@ -180,14 +180,11 @@ local function format_response(resp, duration_ms)
     }
 end
 
----A body this long stays out of curl's command line (Windows caps one at 32 K characters).
-local MAX_ARGV_BODY = 8000
-
 ---How `body` reaches curl. A request body is data, never an argument: a command line ends at the first
 ---NUL byte (a binary upload was cut off), a leading "@" means "read this file" to curl (a body could make
----it send a local file), and a long one does not start the process. So it goes through stdin. With a
----credential header stdin already carries curl's config; then a body with one of those three traits goes
----through a temporary file.
+---it send a local file), a long one does not start the process, and every other process on the machine can
+---read it. So it goes through stdin. With a credential header stdin already carries curl's config; then the
+---body goes through a temporary file, in Neovim's own temp directory (private to the user).
 ---@internal
 ---@param headers table<string, string>
 ---@param body string?
@@ -204,9 +201,6 @@ local function body_options(headers, body)
   end
   if not has_secret then
     return { body = body, body_stdin = true }
-  end
-  if not (body:find("%z") or body:sub(1, 1) == "@" or #body > MAX_ARGV_BODY) then
-    return { body = body }
   end
   local path = vim.fn.tempname()
   local file, open_err = io.open(path, "wb")
@@ -254,6 +248,13 @@ function M.run_async(request, cb)
     vim.schedule(function()
       cb(nil, err, { duration_ms = elapsed_ms(start) })
     end)
+  end
+
+  -- The URL is a plain argument to curl: one that starts with "-" would be read as an option (`-K<file>`
+  -- loads a whole curl config, `-o<file>` writes one).
+  if request.url:sub(1, 1) == "-" then
+    fail(("not a URL: %q"):format(request.url))
+    return
   end
 
   local opts, temp_path, body_err = body_options(request.headers, request.body)

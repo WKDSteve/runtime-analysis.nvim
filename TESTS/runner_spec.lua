@@ -411,4 +411,52 @@ return function(H)
     eq(meta.is_json, true, "ordinary numbers: still pretty-printed")
     ok(shown:find('"a": 1754000000000', 1, true), "ordinary numbers: unchanged")
   end
+
+  -- With a credential header the body takes a temporary file, never the command line, which every
+  -- process on the machine can read; and the file is gone on every way out.
+  do
+    local net = require("lib.nvim.net.curl")
+    local real_fetch = net.fetch_raw
+    local seen, contents
+    local function stub(finish)
+      net.fetch_raw = function(_, opts, cb)
+        seen = opts
+        contents = opts.body_file and table.concat(vim.fn.readfile(opts.body_file, "b"), "\n")
+        return finish(cb)
+      end
+    end
+    local answer = { status = 200, status_text = "OK", headers = {}, body = "" }
+    local ways = {
+      success = function(cb)
+        cb(true, answer)
+      end,
+      ["a failed or killed curl"] = function(cb)
+        cb(false, "curl was killed (signal 15)")
+      end,
+      ["a curl that does not start"] = function()
+        error("ENOENT")
+      end,
+    }
+    for way, finish in pairs(ways) do
+      stub(finish)
+      run_sync({
+        method = "POST",
+        url = "http://127.0.0.1/",
+        headers = { Authorization = "Bearer t" },
+        body = "password=hunter2",
+      })
+      eq(seen.body, nil, way .. ": a body next to a secret header is no argument")
+      eq(contents, "password=hunter2", way .. ": it is in the file curl reads")
+      eq(vim.fn.filereadable(seen.body_file or ""), 0, way .. ": and the file is deleted")
+    end
+
+    -- A url that starts with "-" is an option to curl: `-K<file>` loads a whole config.
+    seen = nil
+    stub(ways.success)
+    local lines, err = run_sync({ method = "GET", url = "-Kevil.cfg", headers = {} })
+    net.fetch_raw = real_fetch
+    eq(seen, nil, "an option as url: curl is not started")
+    eq(lines, nil, "an option as url: no answer")
+    ok(err and err:find("not a URL", 1, true), "an option as url: the reader is told")
+  end
 end
