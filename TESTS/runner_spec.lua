@@ -358,4 +358,27 @@ return function(H)
       "HEAD: and the headers"
     )
   end
+
+  -- A `null` anywhere in the answer must not switch the pretty view (or the recorded shape) off.
+  do
+    local port, server = start_server(table.concat({
+      "HTTP/1.1 200 OK",
+      "Content-Type: application/json",
+      "",
+      '{"a":null,"list":[null,{}],"o":{},"e":[]}',
+    }, "\r\n"))
+    local lines, _, meta = run_sync({
+      method = "GET",
+      url = "http://127.0.0.1:" .. port .. "/",
+      headers = {},
+    })
+    server:close()
+    local shown = table.concat(vim.list_slice(lines, meta.body_start), "\n")
+    eq(meta.is_json, true, "null in the body: still shown as JSON")
+    ok(shown:find('"a": null', 1, true), "null in the body: printed as null")
+    ok(shown:find('"o": {}', 1, true), "null in the body: an empty object stays one")
+    ok(shown:find('"e": []', 1, true), "null in the body: an empty array stays one")
+    eq(meta.shape.keys.a, "null", "null in the body: the shape says null")
+    eq(meta.shape.keys.o, "object", "null in the body: and object for {}")
+  end
 end

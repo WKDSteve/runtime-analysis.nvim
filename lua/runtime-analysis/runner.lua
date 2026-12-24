@@ -15,6 +15,7 @@
 
 local curl = require("lib.nvim.net.curl")
 local json_encode = require("lib.lua.json.encode")
+local null = require("lib.lua.null")
 local shape = require("runtime-analysis.shape")
 local uv = vim.uv or vim.loop
 
@@ -44,6 +45,25 @@ local function is_json_response(headers)
   return false
 end
 
+---A copy of `value` the pure-Lua encoder takes: it knows its own null sentinel, not `vim.NIL`, and
+---refused every answer that held one. The metatable stays, it is what tells `{}` from `[]`.
+---@internal
+---@param value any
+---@return any
+local function for_encoder(value)
+  if value == vim.NIL then
+    return null.NULL
+  end
+  if type(value) ~= "table" then
+    return value
+  end
+  local out = setmetatable({}, getmetatable(value))
+  for k, v in pairs(value) do
+    out[k] = for_encoder(v)
+  end
+  return out
+end
+
 ---Pretty-print `body` if it decodes as JSON, or `nil` to fall back to the
 ---raw text verbatim. `vim.json.encode(value, { indent = N })` was tried
 ---first and rejected: verified against a real call on this Neovim version,
@@ -66,7 +86,7 @@ local function try_pretty_json(body)
   if not ok_decode then
     return nil
   end
-  local pretty = json_encode.pretty(decoded)
+  local pretty = json_encode.pretty(for_encoder(decoded))
   if not pretty then
     return nil
   end
