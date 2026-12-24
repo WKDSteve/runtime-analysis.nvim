@@ -19,6 +19,7 @@ is the short version of all of it.
 | [BINDINGS.md](BINDINGS.md) | Every keymap, user command and autocommand. Hand-maintained rather than generated, on the argument that the surface is small enough for that to stay true |
 | [WORKFLOW.md](WORKFLOW.md) | The different question: not what each command reports, but which one answers which question about a running session |
 | [api.md](api.md) | What another plugin or your own config may call directly — and what is deliberately not API |
+| [REFERENCE.md](REFERENCE.md) | Every option, public function and type, generated from the annotations in the code |
 
 ## Why it is the way it is
 

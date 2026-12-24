@@ -1,32 +1,15 @@
 # Configuration
 
-Everything `require("runtime-analysis").setup(opts)` accepts. Defaults live in
-[`lua/runtime-analysis/config/DEFAULTS.lua`](../lua/runtime-analysis/config/DEFAULTS.lua),
-which is the single source of truth this page is written from.
+Everything `require("runtime-analysis").setup(opts)` accepts. Each key with its
+type, default and meaning is in the reference, generated from the annotations:
+**[Options of `setup()`](REFERENCE.md#options-of-setup)**. This page is about how
+the options behave.
 
 ```lua
 require("runtime-analysis").setup({
-  split = "vsplit",             -- default; "split" for a horizontal one
-  request_filetype = "http",    -- default
-  deps_popup = false,           -- default (opt-in)
-  history_max_entries = 200,    -- default
-  history_secret_keys = { ... },-- default list, see below; {} disables
-  telemetry = { ... },          -- opt-in; absent by design
+  split = "split",  -- every key is optional
 })
 ```
-
-## Top-level keys
-
-Five, and that is the whole list.
-
-| Key | Default | What it decides |
-| --- | --- | --- |
-| `split` | `"vsplit"` | Where the response pane opens relative to the request buffer. `"split"` for a horizontal one. |
-| `request_filetype` | `"http"` | Filetype set on a new `:RA request` buffer. `http` rather than a plugin-specific name, because VS Code's REST Client and IntelliJ's HTTP Client already claim it and this buffer's syntax matches theirs — so existing highlighting for either tool works here unmodified. |
-| `deps_popup` | `false` | Opt-in: the one-time "which CLI tools does this plugin want, and why" popup on the first `setup()` after install. `true` turns it on for this plugin specifically, in the spec itself — no `vim.g` needed. See [`installation.md`](installation.md). |
-| `history_max_entries` | `200` | How many past sends `:RA history` keeps, per project. A ring: the file's size stays a function of how much the plugin is used, not of how long ago it was first started. |
-| `history_secret_keys` | `api_key`, `apikey`, `key`, `token`, `access_token`, `auth`, `secret`, `password`, `sig`, `signature` | Query/fragment parameter names (case-insensitive) whose value `:RA history` stores as `<redacted>`. values made only of `{{var}}` stay; `{}` turns redaction off. See `docs/commands.md`. |
-| `telemetry` | **absent** | Auto-instrument every plugin as it loads. Absent means no auto-instrumentation at all, exactly as if `telemetry.auto()` were never called — a default table would switch it on for everyone who never asked. |
 
 ## A misspelled key gets one warning, not silence
 
@@ -57,13 +40,11 @@ happened.
 
 ## `telemetry` — the auto-instrumentation table
 
-The one key with structure of its own. Three sub-keys, all optional:
-
-| Sub-key | Shape | For |
-| --- | --- | --- |
-| `plugins` | `table<repo, opts>`, keyed by repo (`"WKDSteve/markdown.nvim"`) | plugins a plugin manager resolves. Only the lazy.nvim adapter is shipped |
-| `extra` | a list of targets | anything a plugin manager does *not* resolve — chiefly your own config |
-| `lib_nvim` | `{ profile_args?, timing?, persist?, dir? }` or `false` | lib.nvim's own aggregate, which wraps through `lib.strategies.telemetry_wrap` rather than `wrap_loaded()` |
+The one key with structure of its own; its sub-keys are
+[`RA.Telemetry.LazyOpts`](REFERENCE.md#ratelemetrylazyopts). `plugins` covers what
+a plugin manager resolves (only the lazy.nvim adapter is shipped), `extra` what it
+does not, chiefly your own config, and `lib_nvim` lib.nvim's own aggregate, which
+wraps through `lib.strategies.telemetry_wrap` rather than `wrap_loaded()`.
 
 ### Instrumenting your own config (`extra`)
 
@@ -107,9 +88,8 @@ empty namespace. `wrap_at` overrides it per target:
 | `"setup"` | immediately; only right for an already-loaded target |
 | `"manual"` | never automatically; `:RATelemetry setup\|full <ns>` only |
 
-Per-target options: `mains` (required), `namespace` (required), `deep`
-(default **true** here, unlike a plugin's façade-first default),
-`profile_args`, `timing`, `persist`, `dir`, `wrap_at`.
+Every per-target option is listed in
+[`RA.Telemetry.ExtraTarget`](REFERENCE.md#ratelemetryextratarget).
 
 **The same blind spot every wrap has:** a module first required *after* the
 wrap ran (a keymap handler pulled in on first press) stays unwrapped until

@@ -1,18 +1,15 @@
 # Lua API
 
-What another plugin, or your own config, may call directly. Everything not
-listed here is internal and may be reshaped without notice — a command is the
-stable surface for anything else.
+What another plugin, or your own config, may call directly. Signatures,
+parameters and types are in [REFERENCE.md](REFERENCE.md), generated from the
+annotations; this page says what the pieces are for. A module that neither page
+names is internal and may be reshaped without notice — a command is the stable
+surface for anything else.
 
 ## `require("runtime-analysis")`
 
-```lua
----@param opts? table  see configuration.md
-setup(opts)
-
----@param lines? string[]  buffer contents; default template when omitted
-open_request(lines)
-```
+`setup(opts)` and `open_request(lines)`
+([reference](REFERENCE.md#runtime-analysis)).
 
 ### `open_request` is the integration surface
 

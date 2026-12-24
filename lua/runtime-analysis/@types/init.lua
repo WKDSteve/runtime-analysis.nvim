@@ -9,7 +9,16 @@
 ---@class RA
 ---@field opts { split: string, request_filetype: string, deps_popup: boolean, history_max_entries: integer, history_secret_keys: string[] }
 ---@field open_request fun(lines?: string[])
----@field setup fun(opts?: { split?: string, request_filetype?: string, deps_popup?: boolean, history_max_entries?: integer, history_secret_keys?: string[], telemetry?: RA.Telemetry.LazyOpts })
+---@field setup fun(opts?: RA.SetupOpts)
+
+---What `require("runtime-analysis").setup(opts)` accepts. The defaults are in `config/DEFAULTS.lua`.
+---@class RA.SetupOpts
+---@field split? string  # where the response pane opens relative to the request buffer: an Ex command such as `vsplit`, `split` or `botright vsplit`
+---@field request_filetype? string  # filetype set on a new `:RA request` buffer. `http` rather than a plugin-specific name, because VS Code's REST Client and IntelliJ's HTTP Client already claim it, so highlighting for either tool works unmodified
+---@field deps_popup? boolean  # opt-in: the one-time "which CLI tools does this plugin want, and why" popup on the first `setup()` after install (docs/installation.md)
+---@field history_max_entries? integer  # how many past sends `:RA history` keeps, per project. A ring: the file's size depends on how much the plugin is used, not on how long ago it was first started
+---@field history_secret_keys? string[]  # query and fragment parameter names (case-insensitive) whose value `:RA history` stores as `<redacted>`; values made only of `{{var}}` stay; `{}` turns redaction off
+---@field telemetry? RA.Telemetry.LazyOpts  # auto-instrument plugins as they load. Absent means no auto-instrumentation at all: a default table would switch it on for everyone who never asked
 
 ---One `###`-separated request block — `runtime-analysis.parse.split`'s own
 ---output, and what `runtime-analysis.parse.block_at`/`parse` are handed.

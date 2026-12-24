@@ -67,6 +67,7 @@ lazy-loaded dev copy will look broken for exactly that reason.
 | `lua/runtime-analysis/@types/` | Shared type definitions |
 | `scripts/gen_map.lua` | The generated module map — this is one of the two repositories in the collection that ships one |
 | `doc/`, `docs/` | The vimdoc, and everything the README links to |
+| `scripts/gen_reference.lua` | [`REFERENCE.md`](REFERENCE.md) from the annotations |
 | `TESTS/` | The spec suite |
 
 ## Adding a command
@@ -94,6 +95,19 @@ lazy-loaded dev copy will look broken for exactly that reason.
 3. Make the namespace readable from disk with no live instance.
 4. Report its state in `health.lua` — the telemetry section is what someone
    reads when a count looks wrong.
+
+## The reference
+
+[`REFERENCE.md`](REFERENCE.md) is generated: never edit it. After changing an
+annotation, a public function or a default, run
+
+```
+nvim -n -i NONE --headless -u NONE -l scripts/gen_reference.lua
+```
+
+`TESTS/reference_spec.lua` is red while the file and the annotations disagree.
+A new `setup()` option needs a `---@field` in `RA.SetupOpts`; a new public
+module needs a line in the generator's `MODULES`.
 
 ## Tests
 

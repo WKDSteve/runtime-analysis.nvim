@@ -118,7 +118,7 @@ function M.open_request(lines)
 end
 
 ---Plugin entry point.
----@param opts? { split?: string, request_filetype?: string, deps_popup?: boolean, history_max_entries?: integer, history_secret_keys?: string[], telemetry?: RA.Telemetry.LazyOpts }
+---@param opts? RA.SetupOpts
 function M.setup(opts)
   -- Every call starts from the defaults.
   cfg.setup(opts)
