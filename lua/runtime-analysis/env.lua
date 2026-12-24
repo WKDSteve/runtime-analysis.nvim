@@ -272,6 +272,11 @@ function M.resolve(request, opts)
   for name, value in pairs(request.headers) do
     headers[name] = substitute(value, vars)
   end
+  -- An `Auth:` value with placeholders could not be encoded by `parse`; now it can.
+  if request.auth_shorthand then
+    headers["Authorization"] =
+      require("runtime-analysis.parse").resolve_auth(headers["Authorization"])
+  end
 
   return {
     method = request.method,

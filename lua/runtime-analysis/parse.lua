@@ -47,10 +47,12 @@ local M = {}
 ---all) passes through unchanged as the `Authorization` value — a generic
 ---fallback rather than an error, so a scheme this function does not know
 ---about specifically still works, just without the encoding help.
----@internal
+---
+---A value holding a `{{placeholder}}` cannot be encoded yet: `parse` leaves it as written and marks the
+---request (`auth_shorthand`), and `runtime-analysis.env` calls this again on the resolved value.
 ---@param value string
 ---@return string
-local function resolve_auth_shorthand(value)
+function M.resolve_auth(value)
   local scheme, rest = value:match("^(%a+)%s+(.+)$")
   if scheme and scheme:lower() == "basic" and rest:find(":", 1, true) then
     return "Basic " .. base64.base64_encode(rest)
@@ -64,7 +66,7 @@ end
 ---A request with no blank line at all has no body — headers run to the end
 ---of the buffer.
 ---@param lines string[]
----@return { method: string, url: string, headers: table<string, string>, body: string? }? request `nil` when no request line is found.
+---@return { method: string, url: string, headers: table<string, string>, body: string?, auth_shorthand: boolean? }? request `nil` when no request line is found.
 ---@return string? err Set only when `request` is `nil`.
 function M.parse(lines)
   local first_idx
@@ -85,6 +87,7 @@ function M.parse(lines)
   end
 
   local headers = {}
+  local auth_shorthand
   local body_start
   for i = first_idx + 1, #lines do
     local line = lines[i]
@@ -97,7 +100,12 @@ function M.parse(lines)
       return nil, ("malformed header line %d: %q"):format(i, line)
     end
     if name:lower() == "auth" then
-      headers["Authorization"] = resolve_auth_shorthand(value)
+      if value:find("{{", 1, true) then
+        headers["Authorization"] = value
+        auth_shorthand = true
+      else
+        headers["Authorization"] = M.resolve_auth(value)
+      end
     else
       headers[name] = value
     end
@@ -114,7 +122,13 @@ function M.parse(lines)
     end
   end
 
-  return { method = method, url = url, headers = headers, body = body }
+  return {
+    method = method,
+    url = url,
+    headers = headers,
+    body = body,
+    auth_shorthand = auth_shorthand,
+  }
 end
 
 ---Split `lines` (a whole buffer) into `###`-separated request blocks, the
