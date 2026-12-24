@@ -217,6 +217,11 @@ function M.run_async(request, cb)
   end
   opts.method = request.method
   opts.headers = request.headers
+  -- `-X HEAD` only renames the method: curl then waits for the body the answer announces and fails with
+  -- "end of response with N bytes missing". `-I` is what tells it there is none.
+  if request.method == "HEAD" and not request.body then
+    opts.raw_args = { "-I" }
+  end
 
   -- `fetch_raw` raises when the process cannot be started (no curl, a command line too long): that is a
   -- failed request like any other, not an error inside the caller.

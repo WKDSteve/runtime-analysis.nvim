@@ -327,4 +327,35 @@ return function(H)
     end
     vim.fn.delete(secret_file)
   end
+
+  -- A HEAD answer announces the length of a body it does not send; `-X HEAD` alone made curl wait
+  -- for those bytes and report a transport error.
+  do
+    local server = assert(uv.new_tcp())
+    assert(server:bind("127.0.0.1", 0))
+    server:listen(16, function(listen_err)
+      assert(not listen_err, listen_err)
+      local client = assert(uv.new_tcp())
+      server:accept(client)
+      client:read_start(function(_, chunk)
+        if chunk then
+          client:write(
+            "HTTP/1.1 200 OK\r\nContent-Length: 35\r\nConnection: close\r\n\r\n",
+            function()
+              client:close()
+            end
+          )
+        end
+      end)
+    end)
+    local url = "http://127.0.0.1:" .. server:getsockname().port .. "/"
+    local lines, err, meta = run_sync({ method = "HEAD", url = url, headers = {} })
+    server:close()
+    eq(err, nil, "HEAD: an answer, not a transport error")
+    eq(meta and meta.status, 200, "HEAD: the status arrives")
+    ok(
+      lines and table.concat(lines, "\n"):find("content-length: 35", 1, true),
+      "HEAD: and the headers"
+    )
+  end
 end
