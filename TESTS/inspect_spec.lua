@@ -192,7 +192,7 @@ return function(H)
   do
     local called = false
     local mod = setmetatable({ own_field = 1 }, {
-      __index = function(_, _key)
+      __index = function(_, _)
         called = true
         return nil
       end,
@@ -250,5 +250,15 @@ return function(H)
     ok(joined:find("cycle", 1, true) ~= nil, "lines: a cycle is called out, not silently dropped")
 
     package.loaded["__inspect_spec_render"] = nil
+  end
+
+  -- A string value with a line break must still give one buffer line.
+  do
+    package.loaded["__inspect_spec_nl"] = { s = "a\nb\r\nc" }
+    local lines = inspect.lines(assert(inspect.inspect("__inspect_spec_nl")))
+    local joined = table.concat(lines, "|")
+    ok(not joined:find("\n", 1, true), "inspect: no line holds a line break")
+    ok(joined:find([["a\nb\13\nc"]], 1, true), "inspect: it is shown escaped")
+    package.loaded["__inspect_spec_nl"] = nil
   end
 end

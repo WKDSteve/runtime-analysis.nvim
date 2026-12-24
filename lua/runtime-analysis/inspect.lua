@@ -92,7 +92,8 @@ local function scalar_repr(v)
     if #s > 60 then
       s = s:sub(1, 57) .. "..."
     end
-    return ("%q"):format(s)
+    -- `%q` writes a line feed as a backslash followed by a real line break, which a buffer line cannot hold.
+    return (("%q"):format(s):gsub("\\\n", "\\n"))
   elseif vt == "number" or vt == "boolean" then
     return tostring(v)
   end
