@@ -407,6 +407,7 @@
 ---@field namespace string
 ---@field had_data boolean   # true when this namespace had at least one function with recorded stats (not merely a cache file on disk -- a freshly flushed, never-called instance still writes one) before this run reset it
 ---@field backed_up string?  # the file it was written to, when `run_opts.backup_dir` was set and had_data is true
+---@field backup_failed boolean? # true when the backup was asked for and could not be written; the target was not reset
 ---@field dormant boolean?   # true for a configured target that is not loaded: its data was reset (after the backup), nothing was wrapped or started; it starts fresh when it loads
 
 ---A configured target that is not loaded right now (`telemetry.lazy.dormant()`): nothing to wrap, but its data on disk
