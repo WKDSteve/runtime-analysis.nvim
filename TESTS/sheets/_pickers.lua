@@ -205,7 +205,7 @@ function M.gone()
   return true
 end
 
----Make `name` the chooser and record three sends, the oldest first.
+---Make `name` the chooser and record four sends, the oldest first; the last one failed, with curl's own message.
 ---@param name "kit"|"telescope"|"fzf"|"snacks"
 function M.use(name)
   M.engine = ENGINES[name]
@@ -214,6 +214,9 @@ function M.use(name)
   record("DELETE", "http://127.0.0.1/slow", nil, "cancelled")
   record("POST", "http://127.0.0.1/items", 404, nil, nil, { duration_ms = 1234, bytes = 4300 })
   record("GET", "http://127.0.0.1/ok", 200, nil, nil, { duration_ms = 7, bytes = 11 })
+  M.failure =
+    "curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn't connect to server\n"
+  record("PUT", "http://127.0.0.1:1/", nil, M.failure, nil, { duration_ms = 3 })
   _G.forget()
 end
 
