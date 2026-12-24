@@ -57,7 +57,9 @@ resolves to `Authorization: Basic <base64("alice:s3cret")>` — the actual
 value-add, since RFC 7617 requires the base64 form and computing it by hand
 is the annoyance this removes. `Auth: Basic <already-base64>` (no `:` in
 the value — base64's own alphabet never contains one) passes through
-unencoded, so a value copied from elsewhere still works unmodified. Any
+unencoded, so a value copied from elsewhere still works unmodified. With
+`{{placeholders}}` (`Auth: Basic {{user}}:{{password}}`) the encoding happens after
+they are resolved. Any
 other scheme after `Auth:` passes through as the `Authorization` value as
 written — a generic fallback, not an error, for a scheme this shorthand
 does not know about specifically.
@@ -110,7 +112,8 @@ request buffer — the workflow is edit, send, glance, edit again, not
 not JSON — the window is reused, so nothing from an earlier response
 lingers. A `Content-Type` header naming JSON is a claim, not a guarantee:
 if the body does not actually decode, it renders raw and verbatim rather
-than erroring or dropping content.
+than erroring or dropping content. So does a body with a number that cannot
+be printed back digit for digit (a 64-bit id, a long float).
 
 ### `###`: multiple requests, and real files
 
@@ -530,14 +533,16 @@ uses — rather than mutating the current one.
 
 Recognizes `-X`/`--request`, `-H`/`--header` (repeatable),
 `-d`/`--data`/`--data-raw`/`--data-binary` (repeatable, joined with `&`,
-curl's own behavior for repeats), `-u`/`--user` (→ a real base64-encoded
+curl's own behavior for repeats), `--json`, `-G`/`--get`, `-I`/`--head`, `-u`/`--user` (→ a real base64-encoded
 `Authorization: Basic` header), `-b`/`--cookie`, `-A`/`--user-agent`,
 `-e`/`--referer`, `--url`, and drops flags with no meaning for a request
 this plugin sends itself (`-s`, `-v`, `-L`, `-o`, `--compressed`, timeouts,
 TLS material, …) without ever mistaking one's value for the URL. Any
 `-d`/`--data` present with no explicit `-X` implies `POST`, mirroring
 real curl's own default rather than leaving a `GET` with a body for the
-reader to notice was wrong.
+reader to notice was wrong. A short flag may carry its value (`-XPOST`), and
+bash's `$'...'` strings are read. `-d @file` is not followed: the buffer gets
+the text `@file`, and a warning names the file to paste.
 
 ```vim
 :RA export
