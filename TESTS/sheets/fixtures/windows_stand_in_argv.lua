@@ -5,8 +5,9 @@
 -- `|` as commands of their own, `>` and `<` as redirections (task
 -- fake-programs-der-windows-stand-in-fuehrt-die-teile-eines-ar). Until those are fixed, a sheet wraps `vim.system` and
 -- `vim.fn.jobstart` with this (lib.nvim's `run_detached` starts through `jobstart(..., { detach = true })` on Windows):
--- `.exe` is stripped from the program and those characters become `_` in its arguments, for the programs the sheet
--- names only.
+-- the folder (lib.nvim's `open_default` starts `%SystemRoot%\System32\rundll32.exe`, which no stand-in on the `PATH`
+-- catches) and `.exe` are stripped from the program and those characters become `_` in its arguments, for the programs
+-- the sheet names only.
 --
 -- A sheet loads it with `load(text, "=<name>")`, never `dofile`: a chunk without a file name is runtime to
 -- `testing perf`'s trace, so the plugin's own line stays the caller of the start (a `dofile` from `TESTS/` would make
@@ -21,7 +22,7 @@ local function bare(cmd)
   if type(cmd) ~= "table" or type(cmd[1]) ~= "string" then
     return cmd
   end
-  local name = cmd[1]:gsub("%.[eE][xX][eE]$", "")
+  local name = cmd[1]:match("[^/\\]*$"):gsub("%.[eE][xX][eE]$", "")
   if not wanted[name] then
     return cmd
   end

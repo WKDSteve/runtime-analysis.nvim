@@ -163,15 +163,16 @@ function _G.boot()
   _G.forget()
 end
 
----The system openers `lib.nvim.cross.open_default` can start: explorer (Windows), open (macOS), xdg-open (Linux),
----explorer.exe / rundll32.exe (WSL). A sheet that opens a report lists them as its `fakes`; this reads every call.
-_G.OPENERS = { "explorer", "open", "xdg-open", "explorer.exe", "rundll32.exe" }
+---The system openers `lib.nvim.cross.open_default` can start: rundll32 or explorer (Windows and WSL), open (macOS),
+---xdg-open (Linux). A sheet that opens a report lists them as its `fakes`; this reads every call.
+_G.OPENERS = { "rundll32", "explorer", "open", "xdg-open" }
 
----On Windows a `.cmd` stand-in catches only the bare name, so the `.exe` is stripped for the openers
----(fixtures/windows_stand_in_argv.lua). Loaded as a chunk without a file name: to `testing perf` it is runtime,
----the plugin's own line stays the caller of the start. Call it before the first open.
+---On Windows and WSL the opener is started by its full path, which a stand-in on the `PATH` does not catch, so the
+---folder and the `.exe` are stripped for the openers (fixtures/windows_stand_in_argv.lua). Loaded as a chunk without a
+---file name: to `testing perf` it is runtime, the plugin's own line stays the caller of the start. Call it before the
+---first open.
 function _G.catch_openers()
-  if vim.fn.has("win32") == 1 then
+  if vim.fn.has("win32") == 1 or require("lib.nvim.cross.platform.is_wsl")() then
     local path = vim.fn.getcwd() .. "/TESTS/sheets/fixtures/windows_stand_in_argv.lua"
     assert(load(table.concat(vim.fn.readfile(path), "\n"), "=windows stand-in argv"))(_G.OPENERS)
   end

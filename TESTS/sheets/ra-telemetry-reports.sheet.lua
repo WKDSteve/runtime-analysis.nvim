@@ -9,7 +9,7 @@ return {
   feature = "runtime-analysis.telemetry-reports",
   title = ":RATelemetry compare, snapshots, export, startup, cost, the HTML dashboard and the flamegraph",
   sizes = { { rows = 40, cols = 120 } },
-  fakes = { "explorer", "open", "xdg-open", "explorer.exe", "rundll32.exe" },
+  fakes = { "rundll32", "explorer", "open", "xdg-open" },
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); _G.catch_openers(); _G.boot()

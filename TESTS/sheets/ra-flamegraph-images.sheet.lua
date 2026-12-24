@@ -11,7 +11,7 @@ return {
   task = "ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke",
   title = ":RATelemetry flamegraph hands the SVG to images.nvim when it is there, not to the system opener",
   sizes = { { rows = 40, cols = 120 } },
-  fakes = { "explorer", "open", "xdg-open", "explorer.exe", "rundll32.exe" },
+  fakes = { "rundll32", "explorer", "open", "xdg-open" },
   requires = {
     {
       lua = "vim.uv.fs_stat(" .. IMAGES .. " .. '/lua/images/init.lua') ~= nil",
