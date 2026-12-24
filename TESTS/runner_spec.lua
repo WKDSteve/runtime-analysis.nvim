@@ -263,4 +263,68 @@ return function(H)
     )
     eq(got_meta and got_meta.shape, nil, "runner.run_async: ... but no shape, there was no answer")
   end
+
+  -- The body is data, never a curl argument: an argv stops at the first NUL byte (binary uploads
+  -- were cut off), a leading "@" made curl read and send a local file, and a large body did not
+  -- start the process at all.
+  do
+    ---A server that answers once it has the whole request body, and keeps what it got.
+    local function start_capture()
+      local got = {}
+      local server = assert(uv.new_tcp())
+      assert(server:bind("127.0.0.1", 0))
+      server:listen(16, function(listen_err)
+        assert(not listen_err, listen_err)
+        local client = assert(uv.new_tcp())
+        server:accept(client)
+        local buf = ""
+        client:read_start(function(_, chunk)
+          if not chunk then
+            return
+          end
+          buf = buf .. chunk
+          local head_end = buf:find("\r\n\r\n", 1, true)
+          local len = tonumber(buf:match("[Cc]ontent%-[Ll]ength: (%d+)")) or 0
+          if not head_end or #buf < head_end + 3 + len then
+            return
+          end
+          got.body = buf:sub(head_end + 4)
+          client:write(
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            function()
+              client:close()
+            end
+          )
+        end)
+      end)
+      return server:getsockname().port, server, got
+    end
+
+    local secret_file = H.tmpfile()
+    vim.fn.writefile({ "must-not-be-sent" }, secret_file)
+
+    local cases = {
+      { "a NUL byte", "ab\0cd", {} },
+      { "a leading @", "@" .. secret_file, {} },
+      { "100000 bytes", ("x"):rep(100000), {} },
+      -- A credential header goes to curl through stdin, so the body takes the file path.
+      { "a leading @ with a secret header", "@" .. secret_file, { Authorization = "Bearer t" } },
+      { "a NUL byte with a secret header", "ab\0cd", { Authorization = "Bearer t" } },
+    }
+    for _, case in ipairs(cases) do
+      local label, body, headers = case[1], case[2], case[3]
+      local port, server, got = start_capture()
+      local _, err = run_sync({
+        method = "POST",
+        url = "http://127.0.0.1:" .. port .. "/",
+        headers = headers,
+        body = body,
+      })
+      server:close()
+      eq(err, nil, "body with " .. label .. ": sent without an error")
+      eq(got.body and #got.body, #body, "body with " .. label .. ": every byte arrives")
+      ok(got.body == body, "body with " .. label .. ": the bytes are the request's own")
+    end
+    vim.fn.delete(secret_file)
+  end
 end
