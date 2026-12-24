@@ -381,4 +381,34 @@ return function(H)
     eq(meta.shape.keys.a, "null", "null in the body: the shape says null")
     eq(meta.shape.keys.o, "object", "null in the body: and object for {}")
   end
+
+  -- A number the printer cannot write back digit for digit is never shown reformatted: a 64-bit id
+  -- came out as 1.2345678901235e+18.
+  do
+    local function show(json)
+      local port, server =
+        start_server("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n" .. json)
+      local lines, _, meta = run_sync({
+        method = "GET",
+        url = "http://127.0.0.1:" .. port .. "/",
+        headers = {},
+      })
+      server:close()
+      return table.concat(vim.list_slice(lines, meta.body_start), "\n"), meta
+    end
+    for _, json in ipairs({
+      '{"id":1234567890123456789}',
+      '{"id":9007199254740993}',
+      '{"pi":3.141592653589793}',
+      '{"big":[1.000000000000001e3]}',
+    }) do
+      local shown, meta = show(json)
+      eq(shown, json, "long number: the answer is shown as it came")
+      eq(meta.shape.type, "object", "long number: the shape is still recorded")
+    end
+    -- Positive control: ordinary numbers, and digits inside a string, keep the pretty view.
+    local shown, meta = show('{"a":1754000000000,"b":-0.125,"s":"id 1234567890123456789 \\" 1"}')
+    eq(meta.is_json, true, "ordinary numbers: still pretty-printed")
+    ok(shown:find('"a": 1754000000000', 1, true), "ordinary numbers: unchanged")
+  end
 end

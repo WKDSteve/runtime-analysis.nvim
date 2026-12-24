@@ -64,6 +64,27 @@ local function for_encoder(value)
   return out
 end
 
+---Whether every number in the JSON text `body` survives decoding and printing digit for digit. Lua
+---numbers are doubles and the encoder writes at most 14 significant digits (integers below 2^53 in
+---full), so a 64-bit id or a long float would be shown as a different value.
+---@internal
+---@param body string
+---@return boolean
+local function numbers_survive(body)
+  local bare = body:gsub("\\.", ""):gsub('"[^"]*"', '""')
+  for token in bare:gmatch("%-?%d[%d%.eE%+%-]*") do
+    if token:find("[%.eE]") then
+      local digits = token:gsub("[eE].*$", ""):gsub("[^%d]", ""):gsub("^0+", ""):gsub("0+$", "")
+      if #digits > 14 then
+        return false
+      end
+    elseif math.abs(tonumber(token) or 0) >= 2 ^ 53 then
+      return false
+    end
+  end
+  return true
+end
+
 ---Pretty-print `body` if it decodes as JSON, or `nil` to fall back to the
 ---raw text verbatim. `vim.json.encode(value, { indent = N })` was tried
 ---first and rejected: verified against a real call on this Neovim version,
@@ -71,6 +92,8 @@ end
 ---unindented) before each key instead of two spaces. `lib.lua.json.encode`
 ---is a real, correct, pure-Lua encoder with a genuine `.pretty` mode, which
 ---is what makes this safe to do automatically now where it was not before.
+---
+---A body with a number this cannot print exactly (`numbers_survive`) is left as it came.
 ---
 ---Both `vim.json.decode` and `encode.pretty` are wrapped defensively: a
 ---`Content-Type: application/json` header is a claim, not a guarantee — a
@@ -80,11 +103,14 @@ end
 ---@internal
 ---@param body string
 ---@return string[]? pretty_lines
----@return any decoded The decoded value, for `shape.of`; set only with `pretty_lines`
+---@return any decoded The decoded value, for `shape.of`; set whenever the body is JSON
 local function try_pretty_json(body)
   local ok_decode, decoded = pcall(vim.json.decode, body)
   if not ok_decode then
     return nil
+  end
+  if not numbers_survive(body) then
+    return nil, decoded
   end
   local pretty = json_encode.pretty(for_encoder(decoded))
   if not pretty then
@@ -150,7 +176,7 @@ local function format_response(resp, duration_ms)
       is_json = is_json,
       duration_ms = duration_ms,
       bytes = type(resp.body) == "string" and #resp.body or 0,
-      shape = shape.of(resp.headers, is_json, decoded),
+      shape = shape.of(resp.headers, decoded ~= nil, decoded),
     }
 end
 
