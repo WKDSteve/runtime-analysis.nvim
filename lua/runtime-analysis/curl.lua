@@ -327,6 +327,15 @@ function M.format(request)
 
   local names = vim.tbl_keys(request.headers or {})
   table.sort(names)
+  -- A templated `Auth: Basic user:pass` is still unencoded here; `-u` is curl's own way to say that.
+  local credentials = request.auth_shorthand
+    and (request.headers.Authorization or ""):match("^[Bb][Aa][Ss][Ii][Cc]%s+(.*:.*)$")
+  if credentials then
+    parts[#parts + 1] = "-u " .. shq(credentials)
+    names = vim.tbl_filter(function(name)
+      return name ~= "Authorization"
+    end, names)
+  end
   for _, name in ipairs(names) do
     parts[#parts + 1] = ("-H %s"):format(shq(name .. ": " .. request.headers[name]))
   end

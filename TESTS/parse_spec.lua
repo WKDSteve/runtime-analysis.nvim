@@ -215,4 +215,44 @@ return function(H)
       "ftdetect: *.rest resolves to filetype http"
     )
   end
+
+  -- `Auth: Basic` with placeholders is encoded after they are resolved, not before: base64 of
+  -- "{{user}}:{{pw}}" holds no placeholder any more and was sent as the credential.
+  do
+    local env = require("runtime-analysis.env")
+    local curl = require("runtime-analysis.curl")
+    local base64 = require("lib.lua.strings.encoding")
+    local root = H.tmpfile("")
+    vim.fn.mkdir(root, "p")
+    vim.fn.writefile(
+      { '{"dev":{"user":"ann","pw":"s3cret","pair":"bo:x"}}' },
+      root .. "/http-client.env.json"
+    )
+    env._reset_for_test()
+    env.set_current("dev", { root = root })
+    local function sent(header)
+      local req = parse.parse({ "GET http://x", header })
+      return env.resolve(req, { root = root }).headers.Authorization, req
+    end
+    local value, raw = sent("Auth: Basic {{user}}:{{pw}}")
+    eq(value, "Basic " .. base64.base64_encode("ann:s3cret"), "auth: two placeholders, then base64")
+    eq(
+      sent("Auth: Basic ann:{{pw}}"),
+      "Basic " .. base64.base64_encode("ann:s3cret"),
+      "auth: one of them"
+    )
+    eq(
+      sent("Auth: Basic {{pair}}"),
+      "Basic " .. base64.base64_encode("bo:x"),
+      "auth: user:pass in one"
+    )
+    local cmd = curl.format(raw)
+    ok(
+      cmd:find("-u '{{user}}:{{pw}}'", 1, true),
+      "auth: export keeps the placeholders as curl's -u"
+    )
+    ok(not cmd:find("Authorization", 1, true), "auth: and no second, unencoded header")
+    env._reset_for_test()
+    vim.fn.delete(root, "rf")
+  end
 end
