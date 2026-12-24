@@ -122,6 +122,17 @@ local function block_above(lines, i)
   return block
 end
 
+--- `M.name = other` under a `---@type fun(...)`: a public function too.
+local function parse_exported(block)
+  local doc = parse_function_block(block)
+  for _, line in ipairs(block) do
+    local type_ = line:match("^%s*@type%s+(fun%(.*)$")
+    if type_ then
+      return (split_type(type_)), doc
+    end
+  end
+end
+
 --- Public functions of one module file.
 local function parse_module(path)
   local lines = read_lines(path)
@@ -138,6 +149,13 @@ local function parse_module(path)
       local doc = parse_function_block(block_above(lines, i))
       if not doc.internal then
         out[#out + 1] = { name = name, args = args, doc = doc }
+      end
+    end
+    local alias = line:match("^M%.([%w_]+)%s*=")
+    if alias and alias:sub(1, 1) ~= "_" then
+      local type_, doc = parse_exported(block_above(lines, i))
+      if type_ and not doc.internal then
+        out[#out + 1] = { name = alias, type = type_, doc = doc }
       end
     end
   end
@@ -345,9 +363,16 @@ function M.render(root)
     out[#out + 1] = ("Source: [`%s`](../%s)"):format(rel, rel)
     out[#out + 1] = ""
     for _, fn in ipairs(parse_module(root .. "/" .. rel)) do
-      out[#out + 1] = ("#### `%s.%s(%s)`"):format(name:match("[^.]+$"), fn.name, fn.args)
+      local short = name:match("[^.]+$")
+      local heading = fn.args and ("%s(%s)"):format(fn.name, fn.args) or fn.name
+      out[#out + 1] = ("#### `%s.%s`"):format(short, heading)
       out[#out + 1] = ""
       add_prose(out, fn.doc.prose)
+      if fn.type then
+        out[#out + 1] = ("Type: `%s`"):format(fn.type)
+        out[#out + 1] = ""
+        mentioned(fn.type, seeds)
+      end
       if #fn.doc.params > 0 then
         out[#out + 1] = "Parameters:"
         out[#out + 1] = ""

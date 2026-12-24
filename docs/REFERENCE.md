@@ -434,6 +434,14 @@ Returns:
 
 Source: [`lua/runtime-analysis/telemetry/init.lua`](../lua/runtime-analysis/telemetry/init.lua)
 
+#### `telemetry.setup`
+
+Module-level defaults — currently just `report_style`, read by
+`:RATelemetry open`. See `config.lua` for why this is the one setting
+that lives outside `telemetry.new(opts)`.
+
+Type: `fun(opts?: { report_style?: RA.Telemetry.ReportStyle })`
+
 #### `telemetry.new(opts)`
 
 Create a telemetry instance for one namespace.
@@ -838,6 +846,28 @@ Returns:
 
 - `string[]`
 
+#### `telemetry.module_loaded`
+
+Is any of `main` itself or `main.*` loaded yet? The same check `M.auto()`
+already makes before standing up an instance, exposed for a caller (
+`telemetry.lazy`'s own `M.candidates()`, `:RATelemetrySetupAll`'s source
+list) that needs to know *whether* wrapping `main` would find anything to
+wrap without actually calling `M.auto()` and creating an instance to find
+out.
+
+Type: `fun(main: string): boolean`
+
+#### `telemetry.default_module_filter`
+
+The `module_filter` `M.auto()` applies by default: excludes `@types`
+scaffolding and this module's own telemetry internals (wrapping
+`fingerprint.of` recurses into itself without bound — see the function's
+own doc-comment). Exported so any other caller building a `wrap_loaded()`
+call by hand (`telemetry.setup_all`'s own re-wrap step, chiefly) gets the
+identical default rather than a second copy that could drift from it.
+
+Type: `fun(name: string): boolean`
+
 ## Types
 
 ### `RA.Bench.Candidate`
@@ -1147,6 +1177,13 @@ thresholds to be reached fires the (single) reminder.
 - `sort?` `"calls"|"name"|"time"` — default "calls"
 - `top?` `integer` — keep only the N busiest entries
 - `since?` `string|integer` — "7d" / "24h" / a day count; filters the day buckets
+
+### `RA.Telemetry.ReportStyle`
+
+Alias of `"auto"|"kit"|"preview-tab"|"mdview"|"file"|"html"`.
+
+"auto" (default) prefers mdview if loadable, else the kit float — same
+degrade-silently discipline as `lib.nvim.progress`'s style resolution.
 
 ### `RA.Telemetry.SnapshotComparison`
 
