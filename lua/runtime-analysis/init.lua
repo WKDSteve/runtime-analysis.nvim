@@ -118,7 +118,7 @@ function M.open_request(lines)
 end
 
 ---Plugin entry point.
----@param opts? { split?: string, request_filetype?: string, deps_popup?: boolean, history_max_entries?: integer, history_secret_keys?: string[], telemetry?: RA.Telemetry.LazyOpts }
+---@param opts? { split?: string, request_filetype?: string, deps_popup?: boolean, history_max_entries?: integer, history_secret_keys?: string[], telemetry?: RA.Telemetry.LazyOpts|boolean }
 function M.setup(opts)
   -- Every call starts from the defaults.
   cfg.setup(opts)
@@ -132,8 +132,14 @@ function M.setup(opts)
   -- calling `telemetry.auto()`/`.new()` at all. A no-op if lazy.nvim is not
   -- the caller's plugin manager (see that module's own doc-comment for why
   -- only lazy.nvim gets an adapter here).
-  if opts and opts.telemetry then
-    require("runtime-analysis.telemetry.lazy").setup(opts.telemetry)
+  -- `true` is "on" with no targets named, the same as `{}`; `false` is the same as absent. Any
+  -- other type was already reported by `cfg.setup()` and is left out here too.
+  local telemetry = opts and opts.telemetry
+  if telemetry == true then
+    telemetry = {}
+  end
+  if type(telemetry) == "table" then
+    require("runtime-analysis.telemetry.lazy").setup(telemetry)
   end
 
   -- One-time (persisted across restarts) popup on the first setup() after

@@ -26,7 +26,7 @@ Five, and that is the whole list.
 | `deps_popup` | `false` | Opt-in: the one-time "which CLI tools does this plugin want, and why" popup on the first `setup()` after install. `true` turns it on for this plugin specifically, in the spec itself — no `vim.g` needed. See [`installation.md`](installation.md). |
 | `history_max_entries` | `200` | How many past sends `:RA history` keeps, per project. A ring: the file's size stays a function of how much the plugin is used, not of how long ago it was first started. |
 | `history_secret_keys` | `api_key`, `apikey`, `key`, `token`, `access_token`, `auth`, `secret`, `password`, `sig`, `signature` | Query/fragment parameter names (case-insensitive) whose value `:RA history` stores as `<redacted>`. values made only of `{{var}}` stay; `{}` turns redaction off. See `docs/commands.md`. |
-| `telemetry` | **absent** | Auto-instrument every plugin as it loads. Absent means no auto-instrumentation at all, exactly as if `telemetry.auto()` were never called — a default table would switch it on for everyone who never asked. |
+| `telemetry` | **absent** | Auto-instrument the targets the table names (see below) as they load. Absent or `false` means no auto-instrumentation at all, exactly as if `telemetry.auto()` were never called — a default table would switch it on for everyone who never asked. `true` is the same as `{}`: opted in, no targets named, so nothing is wrapped. |
 
 ## A misspelled key gets one warning, not silence
 

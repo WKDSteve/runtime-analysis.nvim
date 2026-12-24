@@ -136,10 +136,12 @@ opts.history_secret_keys ~
 
                                                *runtime-analysis-opts.telemetry*
 opts.telemetry ~
-  Type: `table|nil`. Default: `nil` (no auto-instrumentation).
-  Forwarded verbatim to `runtime-analysis.telemetry.lazy`'s `setup()` — see
-  |runtime-analysis-telemetry| and that module's own README for the full
-  shape. A no-op if lazy.nvim is not the caller's plugin manager.
+  Type: `table|boolean|nil`. Default: `nil` (no auto-instrumentation).
+  A table is forwarded verbatim to `runtime-analysis.telemetry.lazy`'s
+  `setup()` — see |runtime-analysis-telemetry| and that module's own README
+  for the full shape. `true` is the same as `{}` (no targets named, so nothing
+  is wrapped); `false` is the same as `nil`. Without lazy.nvim only the
+  `extra` targets are wrapped.
 
 ==============================================================================
 5. COMMANDS                                        *runtime-analysis-commands*

@@ -106,4 +106,50 @@ return function(H)
     package.loaded["lib.nvim.deps"] = real_deps
     ra.setup({})
   end
+
+  -- `telemetry` is `table|boolean`: `true` crashed the adapter, which indexes its argument. The
+  -- recorder calls the real adapter, so what reaches it is also what it has to survive.
+  do
+    local name = "runtime-analysis.telemetry.lazy"
+    local real = require(name)
+    local got = {}
+    package.loaded[name] = {
+      setup = function(opts)
+        got[#got + 1] = opts
+        real.setup(opts)
+      end,
+    }
+
+    ---@return boolean ok, any err, any[] received
+    local function run(value)
+      got = {}
+      local ok, err = pcall(ra.setup, { telemetry = value })
+      return ok, err, got
+    end
+
+    local ok, err, received = run(true)
+    eq(ok, true, "telemetry = true: setup() does not fail (" .. tostring(err) .. ")")
+    H.same(received, { {} }, "telemetry = true: the adapter is on, with no targets")
+
+    ok, err, received = run(false)
+    eq(ok, true, "telemetry = false: setup() does not fail (" .. tostring(err) .. ")")
+    eq(#received, 0, "telemetry = false: the adapter is not called")
+
+    ok, err, received = run(nil)
+    eq(ok, true, "telemetry = nil: setup() does not fail (" .. tostring(err) .. ")")
+    eq(#received, 0, "telemetry absent: the adapter is not called")
+
+    local tbl = { plugins = {} }
+    ok, err, received = run(tbl)
+    eq(ok, true, "telemetry = table: setup() does not fail (" .. tostring(err) .. ")")
+    eq(#received, 1, "telemetry = table: the adapter is called once")
+    eq(received[1], tbl, "telemetry = table: handed over as it is")
+
+    ok, err, received = run(7)
+    eq(ok, true, "telemetry = number: reported, not passed on (" .. tostring(err) .. ")")
+    eq(#received, 0, "telemetry = number: the adapter is not called")
+
+    package.loaded[name] = real
+    ra.setup({})
+  end
 end
