@@ -96,7 +96,9 @@ function M.parse(lines)
       break
     end
     local name, value = line:match("^([%w!#$%%&'*+%-.^_`|~]+):%s*(.-)%s*$")
-    if not name then
+    -- "#" is a legal first character, but in a request file it is a comment: a commented-out
+    -- `#Authorization: ...` must not go out as a header of that name.
+    if not name or name:sub(1, 1) == "#" then
       return nil, ("malformed header line %d: %q"):format(i, line)
     end
     if name:lower() == "auth" then

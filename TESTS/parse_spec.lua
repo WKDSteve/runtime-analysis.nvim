@@ -273,4 +273,12 @@ return function(H)
       "auth: literal braces are encoded at once"
     )
   end
+
+  -- "#" is a legal header character, but at the start of a line it is a comment: a commented-out
+  -- credential must not be sent under another name.
+  do
+    local req, err = parse.parse({ "GET http://x", "#Authorization: Bearer s3cret" })
+    eq(req, nil, "header: a commented-out header is not a header")
+    ok(err and err:find("malformed header line 2", 1, true), "header: and the line is named")
+  end
 end
