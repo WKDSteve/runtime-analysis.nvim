@@ -1033,7 +1033,7 @@ local function do_startup_profile(runs_arg)
               -- on focus loss, so editing the file in it would mean editing
               -- a buffer in a window about to disappear.
               vim.cmd("close")
-              vim.cmd.edit(vim.fn.fnameescape(path))
+              require("lib.nvim.buffer.open_literal")(path)
             end,
           },
         },
