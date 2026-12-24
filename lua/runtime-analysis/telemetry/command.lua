@@ -217,6 +217,15 @@ local function prompt_backup_dir(on_backup, on_abort)
   end
 end
 
+---Say which namespaces were not reset, and why.
+---@internal
+---@param failed string[]  # "namespace: reason"
+local function warn_kept(failed)
+  if #failed > 0 then
+    notify.warn("not reset, the backup failed (data kept) -- " .. table.concat(failed, "; "))
+  end
+end
+
 local SUBCOMMANDS = {
   "report",
   "status",
@@ -846,22 +855,30 @@ local function do_setup_all(full, namespace)
       lib_inst.start({ profile_args = true, time = true })
     end
 
-    local backed_up, reset_dormant = 0, 0
+    local backed_up, reset_dormant, dormant_count = 0, 0, 0
+    local failed = {}
     for _, r in ipairs(results) do
       if r.backed_up then
         backed_up = backed_up + 1
       end
+      if r.backup_error then
+        failed[#failed + 1] = ("%s: %s"):format(r.namespace, r.backup_error)
+      end
       if r.dormant then
-        reset_dormant = reset_dormant + 1
+        dormant_count = dormant_count + 1
+        if not r.backup_error then
+          reset_dormant = reset_dormant + 1
+        end
       end
     end
+    warn_kept(failed)
 
     -- "target(s)", not "plugin(s)": an `extra` entry is typically the
     -- reader's own config, which is not a plugin and reads as a mistake if
     -- called one.
     notify.info(
       ("set up %d target(s)%s%s (%s)%s"):format(
-        #results - reset_dormant,
+        #results - dormant_count,
         lib_inst and " + lib.nvim" or "",
         reset_dormant > 0 and (", reset %d not loaded yet"):format(reset_dormant) or "",
         full and "full: deep + arguments + timing" or "each target's own configured policy",
@@ -932,22 +949,41 @@ local function do_reset_all(namespace)
 
   ---@param backup_dir string|nil
   local function proceed(backup_dir)
-    local backed_up = 0
+    local backed_up, cleared = 0, 0
+    local failed = {}
     for _, inst in ipairs(list) do
+      local reason
       if backup_dir then
-        local existing = mod.load(inst.namespace, inst._cache_opts)
-        if existing and next(existing.functions or {}) ~= nil then
-          if setup_all.write_backup(backup_dir, inst.namespace, existing) then
-            backed_up = backed_up + 1
+        -- Again, for every instance: the check above stops at the first one with data.
+        if not inst.flush() then
+          reason = setup_all.FLUSH_FAILED
+        else
+          local existing = mod.load(inst.namespace, inst._cache_opts)
+          if existing and next(existing.functions or {}) ~= nil then
+            local written, err = setup_all.write_backup(backup_dir, inst.namespace, existing)
+            if written then
+              backed_up = backed_up + 1
+            else
+              reason = err
+            end
           end
         end
       end
-      inst.reset()
+      if reason then
+        failed[#failed + 1] = ("%s: %s"):format(inst.namespace, reason)
+      else
+        inst.reset()
+        cleared = cleared + 1
+      end
     end
 
+    warn_kept(failed)
+    if cleared == 0 then
+      return
+    end
     notify.info(
       ("collected data cleared for %d instance(s)%s"):format(
-        #list,
+        cleared,
         backed_up > 0 and (", backed up %d with existing data to %s"):format(backed_up, backup_dir)
           or ""
       )

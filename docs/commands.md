@@ -879,8 +879,11 @@ a command name of its own.
 question `:RATelemetrySetupAll` below already does, before dropping
 anything: one prompt for a directory (created if it does not exist), shown
 only if at least one live instance actually has data on disk or pending in
-memory. Declining (`<Esc>`/empty input) aborts the reset entirely — nothing
-is cleared. A namespace with nothing collected never triggers the prompt at
+memory. `<Esc>` aborts the reset entirely — nothing is cleared; an empty
+input proceeds without a backup. When a backup was asked for and does not
+succeed, that namespace is not cleared and a warning names it with the reason
+(`setup`/`full` likewise). A namespace with
+nothing collected never triggers the prompt at
 all (`:RATelemetry reset <ns>` on an empty instance just resets, silently).
 
 `:RATelemetrySetupAll` / `:RATelemetrySetupAllFull` are the bare forms of

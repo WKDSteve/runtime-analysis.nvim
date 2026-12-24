@@ -439,7 +439,9 @@ reader of the published type keeps working unchanged.
 
 For each candidate, `setup_all.run()`: flushes a live instance if one
 exists (so a backup reflects calls not yet on disk), backs it up to
-`backup_dir` when given and there is anything to back up, `reset()`s it,
+`backup_dir` when given and there is anything to back up, `reset()`s it
+(not when that backup failed: the data is kept and the result names the
+reason in `backup_error`),
 re-wraps every one of its roots (`wrap_loaded()` if `settings.deep` or
 `run_opts.full`, else the façade-only `wrap()` — same rule `auto()` itself
 uses), then `start()`s it with either the target's own configured

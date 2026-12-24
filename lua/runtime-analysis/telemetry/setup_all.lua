@@ -17,7 +17,8 @@
 ---      run; see that module for why a single shared prompt beats one per
 ---      plugin).
 ---   3. `reset()` -- drop the live/persisted aggregate. A no-op on an
----      instance that had nothing anyway.
+---      instance that had nothing anyway. Skipped when a backup was asked for
+---      and did not succeed: nothing is deleted without its copy.
 ---   4. Re-wrap: `wrap_loaded()`/`wrap()` again, even for a plugin already
 ---      fully wrapped this session. Idempotent for anything already
 ---      registered (`inst.wrap_loaded`'s own re-registration is a no-op),
@@ -47,6 +48,7 @@ local M = {}
 ---@param namespace string
 ---@param data RA.Telemetry.Data
 ---@return string|nil written
+---@return string|nil err why nothing was written
 function M.write_backup(dir, namespace, data)
   local store = require("runtime-analysis.telemetry.store")
   local report_file = require("runtime-analysis.telemetry.report_file")
@@ -54,24 +56,34 @@ function M.write_backup(dir, namespace, data)
   local path = dir .. "/" .. store.sanitize(namespace) .. "-" .. os.date("%Y%m%d-%H%M%S") .. ".json"
   local payload = { backed_up_at = os.time(), namespace = namespace, data = data }
 
-  local encoded = require("lib.lua.json").encode(payload)
+  local encoded, encode_err = require("lib.lua.json").encode(payload)
   if not encoded then
-    return nil
+    return nil, tostring(encode_err or "encoding failed")
   end
 
-  local ok = report_file.write(path, { encoded })
-  return ok and path or nil
+  local ok, write_err = report_file.write(path, { encoded })
+  if not ok then
+    return nil, tostring(write_err or ("could not write " .. path))
+  end
+  return path
 end
+
+---Why a namespace whose live counts could not be flushed is not reset: the
+---backup is taken from disk and would not hold them.
+M.FLUSH_FAILED = "the collected counts could not be written to disk, so a backup would miss them"
 
 ---@internal
 ---@param candidate RA.Telemetry.SetupAllCandidate
 ---@param full boolean
-local function setup_one(candidate, full)
+---@param keep boolean leave the collected data alone (its backup failed)
+local function setup_one(candidate, full, keep)
   local telemetry = require("runtime-analysis.telemetry")
 
   local inst = telemetry.get(candidate.namespace)
   if inst then
-    inst.reset()
+    if not keep then
+      inst.reset()
+    end
   else
     inst = telemetry.new({
       namespace = candidate.namespace,
@@ -130,8 +142,9 @@ function M.run(run_opts)
       -- silently skipping the backup for them would be worse than the
       -- alternative this ordering pays for (see the `next(...)` check below).
       local live = telemetry.get(candidate.namespace)
+      local flushed = true
       if live then
-        live.flush()
+        flushed = live.flush()
       end
 
       -- `candidate.settings.dir` (usually unset -> the real default cache
@@ -151,17 +164,23 @@ function M.run(run_opts)
       local existing = telemetry.load(candidate.namespace, cache_opts)
       local had_data = existing ~= nil and next(existing.functions or {}) ~= nil
 
-      local backed_up
-      if had_data and existing and run_opts.backup_dir then
-        backed_up = M.write_backup(run_opts.backup_dir, candidate.namespace, existing)
+      local backed_up, backup_error
+      if run_opts.backup_dir then
+        if not flushed then
+          backup_error = M.FLUSH_FAILED
+        elseif had_data and existing then
+          backed_up, backup_error =
+            M.write_backup(run_opts.backup_dir, candidate.namespace, existing)
+        end
       end
 
-      setup_one(candidate, run_opts.full == true)
+      setup_one(candidate, run_opts.full == true, backup_error ~= nil)
 
       results[#results + 1] = {
         namespace = candidate.namespace,
         had_data = had_data,
         backed_up = backed_up,
+        backup_error = backup_error,
       }
     end
   end
@@ -173,22 +192,34 @@ function M.run(run_opts)
   for _, target in ipairs(lazy_adapter.dormant()) do
     if not run_opts.namespace or target.namespace == run_opts.namespace then
       local cache_opts = target.dir and { dir = target.dir } or nil
+      local live = telemetry.get(target.namespace)
+      local flushed = true
+      if live then
+        flushed = live.flush()
+      end
       local existing = telemetry.load(target.namespace, cache_opts)
-      if existing ~= nil and next(existing.functions or {}) ~= nil then
-        local backed_up
-        if run_opts.backup_dir then
-          backed_up = M.write_backup(run_opts.backup_dir, target.namespace, existing)
+      local had_data = existing ~= nil and next(existing.functions or {}) ~= nil
+      local backed_up, backup_error
+      if run_opts.backup_dir then
+        if not flushed then
+          backup_error = M.FLUSH_FAILED
+        elseif had_data and existing then
+          backed_up, backup_error = M.write_backup(run_opts.backup_dir, target.namespace, existing)
         end
-        local live = telemetry.get(target.namespace)
-        if live then
-          live.reset()
-        else
-          store.clear(target.namespace, cache_opts)
+      end
+      if had_data or backup_error then
+        if not backup_error then
+          if live then
+            live.reset()
+          else
+            store.clear(target.namespace, cache_opts)
+          end
         end
         results[#results + 1] = {
           namespace = target.namespace,
-          had_data = true,
+          had_data = had_data,
           backed_up = backed_up,
+          backup_error = backup_error,
           dormant = true,
         }
       end
