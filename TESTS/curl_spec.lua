@@ -237,4 +237,23 @@ curl 'https://api.example.com/users' \
     eq(curl.parse("curl -sX PUT http://x").method, "PUT", "import: value in the next token")
     eq(curl.parse("curl -sX PUT http://x").url, "http://x", "import: and it is not the url")
   end
+
+  -- -G and -I mean what they mean to curl, and an exported HEAD must not wait for a body.
+  do
+    local get = curl.parse("curl -G -d a=1 -d b=2 http://x/s")
+    eq(get.method, "GET", "import: -G stays a GET")
+    eq(get.url, "http://x/s?a=1&b=2", "import: -G puts the data on the url")
+    eq(get.body, nil, "import: -G leaves no body")
+    eq(
+      curl.parse("curl --get -d c=3 'http://x/s?a=1'").url,
+      "http://x/s?a=1&c=3",
+      "import: appends"
+    )
+    eq(curl.parse("curl -I http://x").method, "HEAD", "import: -I is HEAD")
+    eq(curl.parse("curl -sI http://x").method, "HEAD", "import: -I in a cluster")
+    eq(curl.parse("curl --head http://x").method, "HEAD", "import: --head too")
+    local out = curl.format({ method = "HEAD", url = "http://x", headers = {} })
+    ok(out:find("--head", 1, true), "export: HEAD is --head")
+    ok(not out:find("-X HEAD", 1, true), "export: not -X HEAD")
+  end
 end
