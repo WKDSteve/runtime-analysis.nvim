@@ -255,6 +255,7 @@ function M.build(namespace, data, meta, opts)
         local args_total = fingerprint_total(stats.args)
         local list, other, distinct = top_fingerprints(stats.args, args_total)
         entry.args, entry.other, entry.distinct = list, other, distinct
+        entry.args_total = args_total
 
         -- `"()"` is the fingerprint of a zero-argument call. It is always
         -- 100 % dominant and never actionable — memoizing a function that
@@ -295,8 +296,9 @@ function M.build(namespace, data, meta, opts)
         -- like an argument, just derived from `debug.getinfo` instead of
         -- the call's own arguments, so it reuses the identical bucket and
         -- the identical sampling-accurate share calculation.
-        local list, other, distinct =
-          top_fingerprints(stats.callers, fingerprint_total(stats.callers))
+        local callers_total = fingerprint_total(stats.callers)
+        local list, other, distinct = top_fingerprints(stats.callers, callers_total)
+        entry.callers_total = callers_total
         entry.callers, entry.callers_other, entry.callers_distinct = list, other, distinct
       end
 
@@ -611,7 +613,7 @@ function M.lines(report, opts)
         "args",
         e.args,
         e.other,
-        e.calls > 0 and ((e.other or 0) / e.calls) or 0,
+        e.args_total > 0 and ((e.other or 0) / e.args_total) or 0,
         e.distinct
       )
       if e.hint then
@@ -638,7 +640,7 @@ function M.lines(report, opts)
         "from",
         e.callers,
         e.callers_other,
-        e.calls > 0 and ((e.callers_other or 0) / e.calls) or 0,
+        e.callers_total > 0 and ((e.callers_other or 0) / e.callers_total) or 0,
         e.callers_distinct
       )
     end
@@ -787,7 +789,7 @@ function M.markdown(report)
       end
       if (e.other or 0) > 0 then
         out[#out + 1] = ("| %.0f %% | `<other: %d distinct>` |"):format(
-          e.calls > 0 and (e.other / e.calls * 100) or 0,
+          e.args_total > 0 and (e.other / e.args_total * 100) or 0,
           e.distinct or 0
         )
       end
@@ -847,7 +849,7 @@ function M.markdown(report)
       end
       if (e.callers_other or 0) > 0 then
         out[#out + 1] = ("| %.0f %% | `<other: %d distinct>` |"):format(
-          e.calls > 0 and (e.callers_other / e.calls * 100) or 0,
+          e.callers_total > 0 and (e.callers_other / e.callers_total * 100) or 0,
           e.callers_distinct or 0
         )
       end
