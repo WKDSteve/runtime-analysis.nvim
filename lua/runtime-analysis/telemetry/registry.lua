@@ -169,9 +169,10 @@ local function make_wrapper(site)
       end
     end
 
-    -- Depth tracking and error counting both need the call to return through
-    -- us even when it raises, which means pcall — hence both are opt-in.
-    if site.needs_depth or site.needs_errors then
+    -- Depth tracking, error counting and timing all need the call to return through
+    -- us even when it raises (a raising call is still a call), which means pcall —
+    -- hence all three are opt-in.
+    if site.needs_depth or site.needs_errors or site.needs_time then
       site.depth = site.depth + 1
       local outermost = site.depth == 1
 
@@ -189,20 +190,13 @@ local function make_wrapper(site)
         -- error actually happened, so the success-path cost this module's
         -- whole premise rests on is untouched either way.
         local err_fp = (not res[1] and site.needs_errors) and fingerprint.value(res[2]) or nil
-        dispatch(site, fp, dur, not res[1], err_fp, caller_key)
+        dispatch(site, fp, dur, site.needs_errors and not res[1], err_fp, caller_key)
       end
 
       if not res[1] then
         error(res[2], 0)
       end
       return unpack_(res, 2, res.n)
-    end
-
-    if site.needs_time then
-      local t0 = uv.hrtime()
-      local res = pack(original(...))
-      dispatch(site, fp, (uv.hrtime() - t0) / 1e6, false, nil, caller_key)
-      return unpack_(res, 1, res.n)
     end
 
     dispatch(site, fp, nil, false, nil, caller_key)

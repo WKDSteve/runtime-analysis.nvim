@@ -202,4 +202,24 @@ return function(H)
     registry.detach(M, "f", inst)
     H.eq(M.f(), "new", "detach restores the replacement, not the first original")
   end
+
+  -- With timing on (and errors off) a call that raises is still a call: counts stay exact.
+  do
+    local tel = require("runtime-analysis.telemetry")
+    local mod = {
+      boom = function()
+        error("no")
+      end,
+    }
+    local t = tel.new({ namespace = "spec.raises.timed", persist = false })
+    t.wrap(mod)
+    t.start({ time = true })
+    local ok_call, err = pcall(mod.boom)
+    pcall(mod.boom)
+    H.eq(ok_call, false, "the error still reaches the caller")
+    H.ok(tostring(err):find("no", 1, true), "with its message")
+    local entry = t.report().entries[1]
+    H.eq(entry and entry.calls, 2, "both raising calls are counted")
+    t.stop()
+  end
 end
