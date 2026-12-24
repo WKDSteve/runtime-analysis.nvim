@@ -256,4 +256,14 @@ curl 'https://api.example.com/users' \
     ok(out:find("--head", 1, true), "export: HEAD is --head")
     ok(not out:find("-X HEAD", 1, true), "export: not -X HEAD")
   end
+
+  -- "Copy as cURL" writes a body with line breaks or quotes as bash's $'...'.
+  do
+    local req = curl.parse(
+      [==[curl http://x -H $'X-B: it\'s' --data-raw $'{\n\t"a": "x\\y \u00e9 \x41"\r\n}' -H 'X-A: 1']==]
+    )
+    eq(req.body, '{\n\t"a": "x\\y é A"\r\n}', "import: $'...' is unescaped")
+    eq(req.headers["X-B"], "it's", "import: an escaped quote does not end the string")
+    eq(req.headers["X-A"], "1", "import: and what follows is still read")
+  end
 end

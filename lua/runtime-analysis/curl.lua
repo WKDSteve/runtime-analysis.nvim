@@ -13,7 +13,8 @@
 --- (literal, bash semantics — nothing inside is special, not even a
 --- backslash), double-quoted strings (`\"`, `\\`, `` \$ ``, `` \` `` are
 --- the only recognized escapes, matching bash's own double-quote rules),
---- an unquoted backslash escaping exactly the next character, and
+--- `$'...'` with bash's ANSI-C escapes (what a browser's "copy as cURL" writes for a body with line
+--- breaks), an unquoted backslash escaping exactly the next character, and
 --- whitespace as the separator outside any quoting. No `$VAR` expansion,
 --- no command substitution — a pasted, static curl command has no
 --- business containing either, and if one somehow does, it passes through
@@ -31,6 +32,48 @@ local M = {}
 ---@return string
 local function join_continuations(cmd)
   return (cmd:gsub("\\[ \t]*\r?\n", " "))
+end
+
+local ANSI_ESCAPES = {
+  a = "\a",
+  b = "\b",
+  e = "\27",
+  E = "\27",
+  f = "\f",
+  n = "\n",
+  r = "\r",
+  t = "\t",
+  v = "\v",
+  ["\\"] = "\\",
+  ["'"] = "'",
+  ['"'] = '"',
+  ["?"] = "?",
+}
+
+---Read one escape of a `$'...'` string, `i` pointing at its backslash.
+---@internal
+---@param cmd string
+---@param i integer
+---@return string text
+---@return integer next_i
+local function ansi_escape(cmd, i)
+  local c = cmd:sub(i + 1, i + 1)
+  if ANSI_ESCAPES[c] then
+    return ANSI_ESCAPES[c], i + 2
+  end
+  local digits = cmd:match("^x(%x%x?)", i + 1)
+  if digits then
+    return string.char(tonumber(digits, 16)), i + 2 + #digits
+  end
+  digits = cmd:match("^u(%x%x?%x?%x?)", i + 1) or cmd:match("^U(%x%x?%x?%x?%x?%x?%x?%x?)", i + 1)
+  if digits then
+    return vim.fn.nr2char(tonumber(digits, 16), true), i + 2 + #digits
+  end
+  digits = cmd:match("^([0-7][0-7]?[0-7]?)", i + 1)
+  if digits then
+    return string.char(tonumber(digits, 8) % 256), i + 1 + #digits
+  end
+  return "\\", i + 1
 end
 
 ---@internal
@@ -52,7 +95,24 @@ local function tokenize(cmd)
 
   while i <= n do
     local c = cmd:sub(i, i)
-    if c == "'" then
+    if c == "$" and cmd:sub(i + 1, i + 1) == "'" then
+      has_token = true
+      i = i + 2
+      while i <= n do
+        local d = cmd:sub(i, i)
+        if d == "'" then
+          i = i + 1
+          break
+        elseif d == "\\" and i < n then
+          local text
+          text, i = ansi_escape(cmd, i)
+          buf[#buf + 1] = text
+        else
+          buf[#buf + 1] = d
+          i = i + 1
+        end
+      end
+    elseif c == "'" then
       has_token = true
       local close = cmd:find("'", i + 1, true)
       if not close then
