@@ -330,6 +330,15 @@ function M.check()
     })
   end
 
+  local ok_images = pcall(require, "images")
+  if ok_images then
+    h_ok("images.nvim — :RATelemetry flamegraph is drawn in the terminal")
+  else
+    h_info("images.nvim not installed", {
+      ":RATelemetry flamegraph still writes the SVG and opens it with the system viewer.",
+    })
+  end
+
   local ok_progress = pcall(require, "lib.nvim.progress")
   if ok_progress then
     h_ok("lib.nvim.progress — :RA send shows a sending/cancel indicator")
