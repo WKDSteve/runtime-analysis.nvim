@@ -216,4 +216,36 @@ return function(H)
     local flags = assert(multipart.to_curl_flags(body, CONTENT_TYPE))
     eq(#flags, 0, "to_curl_flags: a nameless part contributes no flag, not a guessed one")
   end
+
+  -- A `< path` line is a file reference only when it is a part's whole content; inside a longer
+  -- text it is text, and no local file is read for it.
+  do
+    local dir = H.tmpfile("")
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({ "local-file-bytes" }, dir .. "/quoted.txt")
+    local body = table.concat({
+      "--B",
+      'Content-Disposition: form-data; name="mail"',
+      "",
+      "You wrote:",
+      "< quoted.txt",
+      "< not-a-file-at-all",
+      "--B",
+      'Content-Disposition: form-data; name="f"',
+      "",
+      "< quoted.txt",
+      "--B--",
+    }, "\n")
+    local resolved, err = multipart.resolve(body, "multipart/form-data; boundary=B", dir)
+    eq(err, nil, "multipart: quoted lines are not looked up as files")
+    ok(
+      resolved and resolved:find("You wrote:\n< quoted.txt\n< not-a-file-at-all\n", 1, true),
+      "multipart: they are sent as written"
+    )
+    ok(
+      resolved and resolved:find("\n\nlocal-file-bytes", 1, true),
+      "multipart: a whole-content reference is still read"
+    )
+    vim.fn.delete(dir, "rf")
+  end
 end
