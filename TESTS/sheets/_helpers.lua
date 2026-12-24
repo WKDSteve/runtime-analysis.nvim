@@ -167,11 +167,11 @@ end
 ---explorer.exe / rundll32.exe (WSL). A sheet that opens a report lists them as its `fakes`; this reads every call.
 _G.OPENERS = { "explorer", "open", "xdg-open", "explorer.exe", "rundll32.exe" }
 
----On Windows a `.cmd` stand-in catches only the bare name, so the `.exe` is stripped for the openers
----(fixtures/windows_stand_in_argv.lua). Loaded as a chunk without a file name: to `testing perf` it is runtime,
+---lib.nvim starts the openers of Windows by their full path, also from WSL: here the stand-in gets the start, and
+---without one nothing starts (fixtures/windows_stand_in_argv.lua). Loaded as a chunk without a file name: to `testing perf` it is runtime,
 ---the plugin's own line stays the caller of the start. Call it before the first open.
 function _G.catch_openers()
-  if vim.fn.has("win32") == 1 then
+  if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
     local path = vim.fn.getcwd() .. "/TESTS/sheets/fixtures/windows_stand_in_argv.lua"
     assert(load(table.concat(vim.fn.readfile(path), "\n"), "=windows stand-in argv"))(_G.OPENERS)
   end
