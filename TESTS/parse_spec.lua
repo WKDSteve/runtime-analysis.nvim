@@ -263,4 +263,14 @@ return function(H)
     eq(req and req.headers["x.trace~id"], "2", "header: so are the other token characters")
     eq(parse.parse({ "GET http://x", "not a header: 1" }), nil, "header: a space is still refused")
   end
+
+  -- Braces that are no placeholder do not postpone the encoding: nothing would ever encode it later.
+  do
+    local req = parse.parse({ "GET http://x", "Auth: Basic ann:p{{w" })
+    eq(
+      req.headers.Authorization,
+      "Basic " .. require("lib.lua.strings.encoding").base64_encode("ann:p{{w"),
+      "auth: literal braces are encoded at once"
+    )
+  end
 end
