@@ -3889,4 +3889,18 @@ return function(H)
     H.eq(current, 7, "since 7d covers 7 days")
     H.eq(previous, 7, "and the window before it too")
   end
+
+  -- A path with spaces is the whole rest of the command, not its first word.
+  do
+    require("runtime-analysis.telemetry.command").setup()
+    local dir = vim.fn.tempname() .. " with spaces"
+    vim.fn.mkdir(dir, "p")
+    local real_notify = vim.notify
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.notify = function() end
+    vim.cmd("RATelemetry export " .. dir .. "/out put.json")
+    vim.notify = real_notify
+    H.eq(vim.fn.filereadable(dir .. "/out put.json"), 1, "export writes the path as typed")
+    vim.fn.delete(dir, "rf")
+  end
 end
