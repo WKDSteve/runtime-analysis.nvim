@@ -187,7 +187,7 @@ local function window_timing(timing_days, days)
   if type(timing_days) ~= "table" then
     return nil
   end
-  local cutoff = os.date("%Y-%m-%d", os.time() - days * 86400)
+  local cutoff = store.window_start(days)
   local n, total, max = 0, 0, 0
   for day, d in pairs(timing_days) do
     local dn = type(d) == "table" and tonumber(d[1]) or 0

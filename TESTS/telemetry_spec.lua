@@ -3874,4 +3874,19 @@ return function(H)
       H.eq(rows, 2, "one for the arguments, one for the callers")
     end
   end
+
+  -- A window of N days is N calendar days, today included, and the window before it is as long:
+  -- `compare` set 8 days against 7.
+  do
+    local data = store.empty()
+    for i = 0, 20 do
+      data.days[os.date("%Y-%m-%d", os.time() - i * 86400)] = { f = 1 }
+    end
+    local _, today = store.since(data, 1)
+    H.eq(today, 1, "since 1d is today")
+    local _, current = store.since(data, 7)
+    local _, previous = store.previous_window(data, 7)
+    H.eq(current, 7, "since 7d covers 7 days")
+    H.eq(previous, 7, "and the window before it too")
+  end
 end
