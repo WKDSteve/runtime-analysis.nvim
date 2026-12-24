@@ -31,12 +31,13 @@ return function(H)
   ---the plugin blocked the editor on a request any more); the formatting cases below
   ---still want a plain return value.
   ---@param request table
+  ---@param with? table the runner to use instead
   ---@return string[]? lines
   ---@return string? err
   ---@return RA.Runner.Meta? meta
-  local function run_sync(request)
+  local function run_sync(request, with)
     local done, lines, err, meta = false, nil, nil, nil
-    runner.run_async(request, function(l, e, m)
+    (with or runner).run_async(request, function(l, e, m)
       done, lines, err, meta = true, l, e, m
     end)
     vim.wait(CALLBACK_WAIT_MS, function()
@@ -44,6 +45,26 @@ return function(H)
     end, 10)
     ok(done, ("run_async: the callback fired within %d ms"):format(CALLBACK_WAIT_MS))
     return lines, err, meta
+  end
+
+  ---The runner and the curl module as they are loaded on Windows (the check of the system is stubbed).
+  ---@return table runner
+  ---@return table net
+  local function on_windows()
+    local names =
+      { "lib.nvim.cross.platform.is_windows", "lib.nvim.net.curl", "runtime-analysis.runner" }
+    local kept = {}
+    for _, name in ipairs(names) do
+      kept[name], package.loaded[name] = package.loaded[name], nil
+    end
+    package.loaded[names[1]] = function()
+      return true
+    end
+    local net, windows_runner = require(names[2]), require(names[3])
+    for _, name in ipairs(names) do
+      package.loaded[name] = kept[name]
+    end
+    return windows_runner, net
   end
 
   ---@param response string
@@ -288,7 +309,7 @@ return function(H)
           if not head_end or #buf < head_end + 3 + len then
             return
           end
-          got.body = buf:sub(head_end + 4)
+          got.head, got.body = buf:sub(1, head_end + 1), buf:sub(head_end + 4)
           client:write(
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
             function()
@@ -307,23 +328,75 @@ return function(H)
       { "a NUL byte", "ab\0cd", {} },
       { "a leading @", "@" .. secret_file, {} },
       { "100000 bytes", ("x"):rep(100000), {} },
-      -- A credential header goes to curl through stdin, so the body takes the file path.
-      { "a leading @ with a secret header", "@" .. secret_file, { Authorization = "Bearer t" } },
-      { "a NUL byte with a secret header", "ab\0cd", { Authorization = "Bearer t" } },
+      { "100000 bytes, all of them escaped", ('"\n'):rep(50000), {} },
     }
+    -- The same next to a credential header: there curl's config on stdin carries the body, and a temporary
+    -- file does for what the config cannot hold. `file` is the way it must take.
+    local secret = { Authorization = "Bearer t" }
+    local every_byte = {}
+    for b = 1, 255 do
+      every_byte[b] = string.char(b)
+    end
+    vim.list_extend(cases, {
+      { "text and a secret header", "password=hunter2", secret, file = false },
+      { "nothing in it and a secret header", "", secret, file = false },
+      { "a leading @ and a secret header", "@" .. secret_file, secret, file = false },
+      {
+        "quotes, backslashes, tabs and line breaks and a secret header",
+        '"a\\"\r\n\tb\\n\v\n# c\nurl = "x"\n',
+        secret,
+        file = false,
+      },
+      {
+        "every byte but NUL and a secret header",
+        table.concat(every_byte),
+        secret,
+        file = vim.fn.has("win32") == 1, -- (Ctrl-Z)
+      },
+      { "48 KiB, all escaped, and a secret header", ('"\n'):rep(24 * 1024), secret, file = false },
+      { "one byte more and a secret header", ('"\n'):rep(24 * 1024) .. "x", secret, file = true },
+      { "11 MiB and a secret header", ("0123456789\n"):rep(1024 * 1024), secret, file = true },
+      { "a NUL byte and a secret header", "ab\0cd", secret, file = true },
+      { "a Ctrl-Z and a secret header on Windows", "ab\26cd", secret, file = true, windows = true },
+    })
+
     for _, case in ipairs(cases) do
       local label, body, headers = case[1], case[2], case[3]
       local port, server, got = start_capture()
+      local use, net = runner, require("lib.nvim.net.curl")
+      if case.windows then
+        use, net = on_windows()
+      end
+      local real_fetch, opts = net.fetch_raw, nil
+      net.fetch_raw = function(url, o, cb)
+        opts = o
+        return real_fetch(url, o, cb)
+      end
       local _, err = run_sync({
         method = "POST",
         url = "http://127.0.0.1:" .. port .. "/",
         headers = headers,
         body = body,
-      })
+      }, use)
+      net.fetch_raw = real_fetch
       server:close()
       eq(err, nil, "body with " .. label .. ": sent without an error")
       eq(got.body and #got.body, #body, "body with " .. label .. ": every byte arrives")
       ok(got.body == body, "body with " .. label .. ": the bytes are the request's own")
+      if headers.Authorization then
+        ok(
+          got.head and got.head:find("Authorization: Bearer t\r\n", 1, true),
+          "body with " .. label .. ": the header arrives"
+        )
+      end
+      if case.file ~= nil then
+        eq(opts.body_file ~= nil, case.file, "body with " .. label .. ": through a file?")
+        eq(
+          vim.fn.filereadable(opts.body_file or ""),
+          0,
+          "body with " .. label .. ": no file is left"
+        )
+      end
     end
     vim.fn.delete(secret_file)
   end
@@ -412,16 +485,22 @@ return function(H)
     ok(shown:find('"a": 1754000000000', 1, true), "ordinary numbers: unchanged")
   end
 
-  -- With a credential header the body takes a temporary file, never the command line, which every
-  -- process on the machine can read; and the file is gone on every way out.
+  -- A body the config cannot carry takes a temporary file, never the command line, which every process on the
+  -- machine can read; and the file is gone on every way out.
   do
     local net = require("lib.nvim.net.curl")
     local real_fetch = net.fetch_raw
     local seen, contents
+    local function read_bytes(path)
+      local file = assert(io.open(path, "rb"))
+      local bytes = file:read("*a")
+      file:close()
+      return bytes
+    end
     local function stub(finish)
       net.fetch_raw = function(_, opts, cb)
         seen = opts
-        contents = opts.body_file and table.concat(vim.fn.readfile(opts.body_file, "b"), "\n")
+        contents = opts.body_file and read_bytes(opts.body_file)
         return finish(cb)
       end
     end
@@ -443,12 +522,32 @@ return function(H)
         method = "POST",
         url = "http://127.0.0.1/",
         headers = { Authorization = "Bearer t" },
-        body = "password=hunter2",
+        body = "password=\0hunter2",
       })
       eq(seen.body, nil, way .. ": a body next to a secret header is no argument")
-      eq(contents, "password=hunter2", way .. ": it is in the file curl reads")
+      eq(contents, "password=\0hunter2", way .. ": it is in the file curl reads")
       eq(vim.fn.filereadable(seen.body_file or ""), 0, way .. ": and the file is deleted")
     end
+
+    -- A lib.nvim that cannot carry a body next to a credential refuses it: the reader is told what to do, and
+    -- sees neither the credential nor the body.
+    net.fetch_raw = function()
+      error(
+        "lib.nvim.net.curl: body_stdin cannot be combined with bearer_token/secret_headers/auth; use body_file"
+      )
+    end
+    local no_lines, refused = run_sync({
+      method = "POST",
+      url = "http://127.0.0.1/",
+      headers = { Authorization = "Bearer t0ken" },
+      body = "password=hunter2",
+    })
+    eq(no_lines, nil, "an old lib.nvim: no answer")
+    eq(
+      refused,
+      "this lib.nvim is too old to send a body next to a credential header: update lib.nvim",
+      "an old lib.nvim: the reader is told"
+    )
 
     -- A url that starts with "-" is an option to curl: `-K<file>` loads a whole config.
     seen = nil
