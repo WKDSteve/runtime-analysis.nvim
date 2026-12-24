@@ -20,7 +20,7 @@
 --- exists. A single-block buffer (no `###` line at all) behaves exactly as
 --- it always has: one block, the whole buffer.
 ---
---- One shorthand header exists, `Auth:` — see `resolve_auth_shorthand` below.
+--- One shorthand header exists, `Auth:` — see `M.resolve_auth` below.
 
 local base64 = require("lib.lua.strings.encoding")
 
@@ -95,7 +95,7 @@ function M.parse(lines)
       body_start = i + 1
       break
     end
-    local name, value = line:match("^([%w%-]+):%s*(.-)%s*$")
+    local name, value = line:match("^([%w!#$%%&'*+%-.^_`|~]+):%s*(.-)%s*$")
     if not name then
       return nil, ("malformed header line %d: %q"):format(i, line)
     end
