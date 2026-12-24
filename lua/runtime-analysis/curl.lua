@@ -174,6 +174,7 @@ local VALUE_FLAGS = {
   ["--data-raw"] = "data",
   ["--data-binary"] = "data",
   ["--data-ascii"] = "data",
+  ["--json"] = "json",
   -- Real curl URL-encodes this value; that step is not replicated here —
   -- an explicit, stated gap rather than a silent wrong answer, since a
   -- common `key=plain-value` case still comes out identical either way.
@@ -305,6 +306,7 @@ function M.parse(cmd)
   local method
   local headers = {}
   local data_parts = {}
+  local is_json = false
   local as_query, head = false, false
 
   local i = 1
@@ -325,6 +327,9 @@ function M.parse(cmd)
         end
       elseif kind == "data" then
         data_parts[#data_parts + 1] = value
+      elseif kind == "json" then
+        data_parts[#data_parts + 1] = value
+        is_json = true
       elseif kind == "auth" then
         headers["Authorization"] = "Basic " .. base64.base64_encode(value)
       elseif kind == "cookie" then
@@ -360,6 +365,19 @@ function M.parse(cmd)
 
   if not url then
     return nil, "no URL found in the curl command"
+  end
+
+  -- `--json` also sets these two, unless the command names its own.
+  if is_json then
+    local own = {}
+    for name in pairs(headers) do
+      own[name:lower()] = true
+    end
+    for _, name in ipairs({ "Content-Type", "Accept" }) do
+      if not own[name:lower()] then
+        headers[name] = "application/json"
+      end
+    end
   end
 
   if head then

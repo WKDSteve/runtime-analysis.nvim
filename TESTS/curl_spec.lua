@@ -266,4 +266,17 @@ curl 'https://api.example.com/users' \
     eq(req.headers["X-B"], "it's", "import: an escaped quote does not end the string")
     eq(req.headers["X-A"], "1", "import: and what follows is still read")
   end
+
+  -- `--json` is data plus two headers; unknown, its value became the url.
+  do
+    local req = curl.parse([[curl --json '{"a":1}' http://x]])
+    eq(req.url, "http://x", "import: --json's value is not the url")
+    eq(req.method, "POST", "import: --json posts")
+    eq(req.body, '{"a":1}', "import: --json is the body")
+    eq(req.headers["Content-Type"], "application/json", "import: --json sets the content type")
+    eq(req.headers["Accept"], "application/json", "import: --json sets Accept")
+    local own = curl.parse([[curl -H 'content-type: text/x' --json '{}' http://x]])
+    eq(own.headers["content-type"], "text/x", "import: an own header wins")
+    eq(own.headers["Content-Type"], nil, "import: and is not doubled")
+  end
 end
