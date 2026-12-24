@@ -822,4 +822,28 @@ that only exist between this plugin and its siblings (docmap.nvim,
 mdview.nvim, lib.nvim): docs/IDEAS.md.
 
 ==============================================================================
+
+==============================================================================
+COMMAND TAGS                                   *runtime-analysis-command-tags*
+
+                                                        *:RATelemetryStartAll*
+:RATelemetryStartAll
+    Start every live instance (as :RATelemetry start).
+
+                                                         *:RATelemetryStopAll*
+:RATelemetryStopAll
+    Stop every live instance (as :RATelemetry stop).
+
+                                                        *:RATelemetryResetAll*
+:RATelemetryResetAll
+    Reset every live instance, asking once for a backup.
+
+                                                        *:RATelemetrySetupAll*
+:RATelemetrySetupAll
+    Back up, reset, re-wrap and start every configured target.
+
+                                                    *:RATelemetrySetupAllFull*
+:RATelemetrySetupAllFull
+    As :RATelemetrySetupAll, with profile_args and timing on.
+
 vim:tw=78:ts=8:noet:ft=help:norl:
