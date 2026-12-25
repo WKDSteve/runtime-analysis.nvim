@@ -28,7 +28,7 @@ lives here.
                  -- be live before sibling plugins load, to catch their own
                  -- lazy-load moment. Request-runner-only usage works just as
                  -- well cmd-lazy-loaded instead:
-                 -- cmd = { "RARequest", "RASend" },
+                 -- cmd = { "RA", "RARequest", "RASend", "RATelemetry" },
   dependencies = { "WKDSteve/lib.nvim" },
   opts = {},
 }

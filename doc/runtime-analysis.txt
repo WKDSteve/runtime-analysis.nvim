@@ -68,7 +68,7 @@ lazy.nvim: >lua
   {
     "WKDSteve/runtime-analysis.nvim",
     dependencies = { "WKDSteve/lib.nvim" },
-    cmd = { "RARequest", "RASend", "RATelemetry" },
+    cmd = { "RA", "RARequest", "RASend", "RATelemetry" },
     opts = {
       -- split = "vsplit",
       -- request_filetype = "http",
@@ -618,6 +618,10 @@ the rest of this plugin. Command surface: >
   :RATelemetry reset [ns]      back up (one prompt, only if anything would
                                be lost), then drop collected data -- every
                                instance, or just one
+  :RATelemetry flush [ns]      write now and keep recording
+  :RATelemetry setup [ns]      back up, reset, re-wrap and start -- every
+                               configured target, or just one
+  :RATelemetry full [ns]       as setup, with profile_args and timing on
   :RATelemetry disable [ns]    stop + persist "off" across restarts
   :RATelemetry enable [ns]     clear a persisted disable, resume now
   :RATelemetry disabled        list namespaces currently disabled
@@ -642,6 +646,7 @@ the rest of this plugin. Command surface: >
   :RATelemetry open [ns]       render + open externally
   :RATelemetry compare [ns] [days]  "this window vs the one before it"
   :RATelemetry startup [top]   which module a plugin's startup cost sits in
+  :RATelemetry flamegraph [path]  the same startup data as a flamegraph SVG
   :RATelemetry cost            startup cost vs. call count, worst first
 
   :RATelemetry snapshot <ns> [name]  save a named, device-tagged capture
@@ -766,14 +771,6 @@ relative and may contain unfilled `:param`s — genuinely nothing
 docmap.nvim's static analysis could send correctly on its own — so
 the method and path are pre-filled and the reader completes the base URL
 (and any params) before running |:RASend| themselves.
-
->lua
-  local M = {}
-
-  ---@field opts { split: string, request_filetype: string, deps_popup: boolean, history_max_entries: integer, history_secret_keys: string[] }
-  ---@field open_request fun(lines?: string[])
-  ---@field setup fun(opts?: table)
-<
 
                                                     *runtime-analysis-loaded*
 Loaded-vs-declared ~

@@ -19,6 +19,8 @@ opt-in the way telemetry's own auto-instrumentation (`opts.telemetry`) is.
 | `:RA send` | none | Parses and sends the `###`-block the cursor is in (or nearest above it) — see `###` below; a single-block buffer (no `###` at all) behaves exactly as before that existed. Sends via `lib.nvim.net.curl.fetch_raw` (`runtime-analysis.runner.run_async`) and shows status/headers/body in a persistent split (`runtime-analysis.view`) that never steals focus. **Non-blocking** — a "sending..." placeholder shows immediately, a real `lib.nvim.progress` indicator if available, and a second send before the first replies supersedes it. A JSON body is pretty-printed with real `json` filetype/folding. |
 | `:RA yank` | none | Yank just the last response's body (not status/headers) to the unnamed register. Warns, does not error, when there is no response yet. |
 | `:RA cancel` | none | Discards the in-flight request's eventual result and shows `✗ cancelled`. A *logical* cancel, not a process kill — see [`commands.md`](commands.md) for why. Warns, does not error, when nothing is in flight. |
+| `:RA transcript on` / `:RA transcript off` | none | A Markdown protocol of this session's sends in a temporary file, live with mdview.nvim; `off` removes it. See [`commands.md`](commands.md). |
+| `:RA diagnose` | none | Writes the plugin's state to a temporary file and prints its path, to attach to a bug report. |
 | `:RA history` | none | `vim.ui.select` picker over this project's recorded sends (method/url/status/timestamp only — see [`commands.md`](commands.md)), newest first; picking one reopens it via `open_request`. |
 | `:RA history clear` | none | Clears this project's recorded history. No confirmation prompt. |
 | `:RA traffic` | none | One row per endpoint from the history: sends, ok/error/failed, median and max duration, last status, size and shape. Metadata and shapes only, never content. |
@@ -41,8 +43,8 @@ opt-in the way telemetry's own auto-instrumentation (`opts.telemetry`) is.
 
 Built via [`lib.nvim.bindings.usercmd.composer`](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/bindings/usercmd/composer/README.md)
 — the same verb-first shape `:DocMap`, `:MDView` and `:Replace` already use
-(`<Tab>` after `:RA ` completes `request`/`send`/`yank`/`cancel`/`history`/`traffic`/
-`env`/`import`/`export`/`provenance`/`inspect`/`usage`/`loaded`; `:RA
+(`<Tab>` after `:RA ` completes `request`/`send`/`yank`/`cancel`/`transcript`/`diagnose`/
+`history`/`traffic`/`env`/`import`/`export`/`provenance`/`inspect`/`usage`/`loaded`/`startup`; `:RA
 history <Tab>` completes `clear`, `:RA env <Tab>` completes whatever names
 this project's env files currently define, `:RA inspect <Tab>` completes
 whatever is actually in `package.loaded` right now, `:RA usage <Tab>`

@@ -24,8 +24,8 @@ typing. That is the whole loop: edit, send, glance, edit again.
 The other three areas answer rather than run:
 
 ```vim
-:RA loaded                 " what package.loaded actually contains right now
-:RA startup                " what blocked the main loop, and for how long
+:RA loaded snapshot <prefix>  " save what package.loaded holds under <prefix> right now
+:RA startup watch          " what blocks the main loop, and for how long (`:RA startup report`)
 :RATelemetry               " what has run since instrumentation went live
 :RA inspect <module>       " walk a live module table
 :RA provenance vim.notify  " who wrapped this function
