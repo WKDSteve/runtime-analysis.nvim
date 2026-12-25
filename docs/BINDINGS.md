@@ -232,8 +232,8 @@ Vim navigation.
 ## Autocommands
 
 None user-facing — nothing here watches buffer or window events, and every
-*action* is triggered directly by a command. Eleven real registrations exist
-across seven groups, every one of them opt-in plumbing behind telemetry, usage
+*action* is triggered directly by a command. Thirteen real registrations exist
+across eight groups, every one of them opt-in plumbing behind telemetry, usage
 tracking or an active stall measurement rather than something a keymap could
 ever collide with.
 
@@ -245,6 +245,8 @@ configured, and only then:
 | `VimLeavePre` | `telemetry/init.lua` | `ra_telemetry_<namespace>`, one per live instance | Flush persisted counters on exit (`stop()` is deliberately not called — the process is ending). |
 | `VimEnter` | `telemetry/init.lua` | same, per instance | Checks the "data has been sitting a while" reminder outside a periodic flush. |
 | `VimEnter` (`once = true`) | `telemetry/lazy.lua` | `runtime_analysis_telemetry_extra` | Wraps + starts each configured `opts.telemetry.extra` target once the UI is up. Skipped entirely (a `vim.schedule` instead) when `setup()` runs after `VimEnter` has already happened. |
+| `VimEnter` (`once = true`) | `telemetry/lazy.lua` | `runtime_analysis_telemetry_rescan` | Looks again for modules to wrap after what the plugins loaded during startup (a `vim.schedule` instead after `VimEnter`). |
+| `CursorHold` | `telemetry/lazy.lua` | `runtime_analysis_telemetry_rescan` | Wraps what the plugins `require`d since the last look; rate-limited, and only when the number of loaded modules changed. |
 | `User LazyLoad` | `telemetry/lazy.lua` | `runtime_analysis_telemetry_lazyload` | Auto-instrumentation catch-up: wraps + starts an instance the moment lazy.nvim finishes loading a plugin listed in `opts.telemetry.plugins`. |
 | `UIEnter` (`once = true`) | `telemetry/startup.lua` | `runtime_analysis_startup` | Stops startup-cost timing — only fires if `telemetry.startup.autostart()` was wired into the caller's own lazy.nvim `init` hook. |
 | `CmdlineLeave` | `usage.lua` | `runtime_analysis_usage` | Counts a typed command by name, unless the cmdline was aborted — active only between `:RA usage start` and `:RA usage stop`. |
