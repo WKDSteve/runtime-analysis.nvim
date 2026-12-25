@@ -119,12 +119,15 @@ time — see [`commands.md`](commands.md).
 ### Per-instance telemetry options
 
 `retention_days`, `flush_interval_ms`, `max_arg_values`, `persist`, `dir`,
-`remind_after`, `report_file`, `report_style`, `info`,
+`remind_after`, `report_file`, `info`,
 `snapshot_retention` — these belong to a telemetry *instance*, not to
 `setup()`, and are documented where they are implemented:
 [`lua/runtime-analysis/telemetry/README.md`](../lua/runtime-analysis/telemetry/README.md).
 They have no default here on purpose; the absence of the `telemetry` key is
 what means "do not instrument".
+
+`report_style` is the one setting shared by all instances:
+`require("runtime-analysis.telemetry").setup({ report_style = "html" })`.
 
 ## `runtime-analysis.startup` options
 
