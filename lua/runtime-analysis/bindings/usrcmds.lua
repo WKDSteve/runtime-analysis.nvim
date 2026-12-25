@@ -1017,6 +1017,14 @@ local function do_startup_profile(runs_arg)
     end,
   }
 
+  -- The runs take seconds: the float takes the focus only from who is still where the profile was asked for, not typing.
+  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  local function still_here()
+    return vim.api.nvim_get_current_win() == win
+      and vim.api.nvim_get_current_buf() == buf
+      and vim.api.nvim_get_mode().mode:sub(1, 1) == "n"
+  end
+
   profile.run(opts, function(report, err)
     if handle then
       if report then
@@ -1031,10 +1039,17 @@ local function do_startup_profile(runs_arg)
       return
     end
 
+    local enter = still_here()
+    if not enter then
+      notify.info(
+        "the startup profile is shown without the focus, since you moved on: <C-w>w enters it"
+      )
+    end
     require("runtime-analysis.ui.float").show(
       profile.lines(report),
       ("runtime-analysis — startup profile · %d run(s)"):format(report.runs),
       {
+        enter = enter,
         table_view = true,
         keys = {
           {
