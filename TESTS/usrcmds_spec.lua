@@ -328,9 +328,12 @@ return function(H)
     -- The original request's late reply still arrives at the server-facing
     -- side (curl was never actually killed — see runner.run_async's own
     -- doc-comment on why) but must not reach the response pane.
-    vim.wait(1000, function()
-      return #cancel_requests == 1
-    end, 10)
+    ok(
+      vim.wait(10000, function()
+        return #cancel_requests == 1
+      end, 10),
+      "usrcmds: the cancelled request did reach the server"
+    )
     vim.wait(500, function()
       return false
     end, 20) -- let the delayed reply actually land before checking
