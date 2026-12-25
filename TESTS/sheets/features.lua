@@ -52,6 +52,12 @@ return {
     docs = "docs/FEATURES/TELEMETRY.md",
   },
   {
+    id = "runtime-analysis.telemetry-reset",
+    title = ":RATelemetry reset, setup and full and :RATelemetryResetAll ask for a backup folder before collected data go",
+    surface = { "command:RATelemetry", "command:RATelemetryResetAll" },
+    docs = "docs/FEATURES/TELEMETRY.md",
+  },
+  {
     id = "runtime-analysis.telemetry-reports",
     title = "The telemetry reports on recorded data: call trees, compare over time windows, cost and the browser report",
     surface = { "command:RATelemetry" },
