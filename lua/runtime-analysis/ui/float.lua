@@ -32,6 +32,7 @@ local M = {}
 ---@field on_lines? fun(bufnr: integer, lines: string[]): nil Runs after every set of lines is installed (the initial ones and every refresh), for a view that highlights its own heading/summary rows.
 ---@field table_view? boolean Turns off wrapping and turns on `cursorline`: a wrapped row in an aligned table destroys the alignment that is the point of it, and a row-addressed view needs to show which row is current.
 ---@field keys? RA.UI.Float.Key[] Extra bindings, wired after the built-in ones and listed in the same legend and cheatsheet.
+---@field enter? boolean `false` leaves the focus where it is; the float then stays until it has been entered and left. Default `true`.
 ---@field desc_prefix? string Prefix for the keymap descriptions and the fallback notification. Default `"runtime-analysis"`.
 
 ---The `ui.kit.viewer` keys for this call: the built-in ones this call has the
@@ -126,6 +127,7 @@ function M.show(lines, title, opts)
     help_filetype = "runtime-analysis-help",
     table_view = opts.table_view,
     on_lines = opts.on_lines,
+    enter = opts.enter,
   })
 end
 

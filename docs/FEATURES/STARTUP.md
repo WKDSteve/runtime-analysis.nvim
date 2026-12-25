@@ -149,6 +149,9 @@ diluted by two zeroes it never measured.
 purpose: a refresh would silently re-run five editors behind a key nobody
 expects to take ten seconds. Run the command again instead.
 
+**Gone to another window, or typing, when the runs end?** The table opens all
+the same but leaves the focus where you are; `<C-w>w` enters it.
+
 ### The three startup measurements, and why there are three
 
 | | Sees | Blind to |
