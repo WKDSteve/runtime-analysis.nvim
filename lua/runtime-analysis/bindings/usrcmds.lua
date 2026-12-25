@@ -630,11 +630,25 @@ local function browse_history(ra)
     )
   end
 
+  -- The list stays open while another window is entered: the request replaces the buffer of the window it was asked
+  -- for in, never of that one.
+  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+
   ---@param choice RA.History.Entry?
   local function on_select(choice)
     if not choice then
       return
     end
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then
+      notify.warn(
+        ("not opened, the window of the history is closed or shows another buffer: %s %s"):format(
+          choice.method,
+          choice.url
+        )
+      )
+      return
+    end
+    vim.api.nvim_set_current_win(win)
     -- Reopens exactly the way docmap.nvim's own Endpoints mode
     -- already does — method and path pre-filled, nothing else assumed —
     -- since this history entry is, by design, exactly that much and no
