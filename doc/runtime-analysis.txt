@@ -68,7 +68,11 @@ lazy.nvim: >lua
   {
     "WKDSteve/runtime-analysis.nvim",
     dependencies = { "WKDSteve/lib.nvim" },
-    cmd = { "RA", "RARequest", "RASend", "RATelemetry" },
+    cmd = {
+      "RA", "RARequest", "RASend", "RATelemetry",
+      "RATelemetryStartAll", "RATelemetryStopAll", "RATelemetryResetAll",
+      "RATelemetrySetupAll", "RATelemetrySetupAllFull",
+    },
     opts = {
       -- split = "vsplit",
       -- request_filetype = "http",
