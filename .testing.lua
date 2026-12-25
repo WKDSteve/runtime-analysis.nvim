@@ -68,7 +68,7 @@ return {
       -- the steps that depend on the platform: the windows and macOS legs run only these
       platform = { "suite", "conformance" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
-      land = true,
+      land = { mac_later = true },
       publish = {
         why = "docmap.nvim, lib.nvim and testing.nvim check out runtime-analysis.nvim at ci-verified",
       },
