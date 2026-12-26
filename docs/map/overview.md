@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**4 modules** · 3 namespaces · 45 helper files
+**4 modules** · 3 namespaces · 46 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -44,6 +44,7 @@ flowchart LR
   nlua_runtime_analysis_telemetry_config_lua["runtime-analysis.telemetry.config"]
   nlua_runtime_analysis_telemetry_cost_vs_use_lua["runtime-analysis.telemetry.cost_vs_use"]
   nlua_runtime_analysis_telemetry_fingerprint_lua["runtime-analysis.telemetry.fingerprint"]
+  nlua_runtime_analysis_telemetry_gaps_lua["runtime-analysis.telemetry.gaps"]
   nlua_runtime_analysis_telemetry_lazy_lua["runtime-analysis.telemetry.lazy"]
   nlua_runtime_analysis_telemetry_paths_lua["runtime-analysis.telemetry.paths"]
   nlua_runtime_analysis_telemetry_registry_lua["runtime-analysis.telemetry.registry"]
@@ -62,6 +63,7 @@ flowchart LR
   nlua_runtime_analysis_startup_profile_lua --> nlua_runtime_analysis_ui_columns_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_config_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_cost_vs_use_lua
+  nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_gaps_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_lazy_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_paths_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_renderers
