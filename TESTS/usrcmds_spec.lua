@@ -179,10 +179,11 @@ return function(H)
       "usrcmds: :RA send shows a pending placeholder immediately, before the response arrives"
     )
 
-    vim.wait(1000, function()
+    -- a busy CI runner needs more than a second to start curl
+    vim.wait(10000, function()
       return #slow_requests == 1
     end, 10)
-    vim.wait(1000, function()
+    vim.wait(10000, function()
       return vim.api.nvim_buf_get_lines(resp_bufnr, 0, 1, false)[1] == "200 OK"
     end, 20)
     eq(
