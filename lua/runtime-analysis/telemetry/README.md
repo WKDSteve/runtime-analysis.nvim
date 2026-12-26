@@ -156,12 +156,13 @@ to shadow the new one in `M.get()`/`M.instances()` forever.
 ### A daily copy in a folder of your own
 
 `export = { drop = ... }` in the lazy setup (a path, or a function returning one; off by default) puts the state of this
-machine once a day into `<folder>/<host>/aktuell/`, in the format of `export-all` and with the same excluded
+machine once a day into `<folder>/<host>/current/`: the JSON files of `export-all` (no Markdown), with the same excluded
 namespaces. A folder shared by several machines works: each writes into its own subfolder. `export.drop_name` sets the
 name of that subfolder and of the `host` in the files; without it both are the host name.
 
 - It runs about a minute after the start, one namespace per turn of the event loop and only while nothing was typed for
   two seconds. Nothing happens on exit.
+- With an empty or unreadable store nothing is written or removed.
 - A folder that does not exist is not created; `:checkhealth runtime-analysis` says so.
 - Two Neovims do not write at the same time: the run holds a lock under `stdpath("state")`, and a session that finds it
   held skips.
@@ -169,11 +170,11 @@ name of that subfolder and of the `host` in the files; without it both are the h
   files the last `manifest.json` there names.
 - A session that knows less (`wrapped`, `gaps`, `startup` come from running instances) keeps what was there and names it
   in `carried`.
-- It carries less than `export-all`: numbers of six or more digits only as their length, no branch names (the commit
-  stays), no callers, and of the excluded namespaces only their number (`skipped_count`).
+- It carries less than `export-all`: numbers of six or more digits only as their length, of `info` only `commit` and
+  `version`, no callers, and of the excluded namespaces only their number (`skipped_count`).
 - It only writes files. Committing them is up to you.
 
-## Scope — whole table, some functions, or one function
+### Scope — whole table, some functions, or one function
 
 Instrumenting everything is rarely what you want and is the version with the
 highest on-cost. Scope narrows at four granularities:

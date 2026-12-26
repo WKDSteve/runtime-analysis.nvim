@@ -1972,7 +1972,9 @@ function export_prepare(target_dir, opts)
       local base = target_dir .. "/" .. store.sanitize(namespace)
       local gaps
       local report = synth_report(namespace, data, cache_opts, opts.report_opts)
-      local ok = report_file.write(base .. ".md", report_mod.markdown(report))
+      local main = base .. (share.markdown == false and ".json" or ".md")
+      local ok = share.markdown == false
+        or report_file.write(base .. ".md", report_mod.markdown(report))
       if ok and opts.json ~= false then
         local wrapped, live_modules
         wrapped, live_modules, gaps = wrapped_of(namespace, cache_opts.dir)
@@ -2005,7 +2007,7 @@ function export_prepare(target_dir, opts)
         end
       end
       if ok then
-        written[#written + 1] = base .. ".md"
+        written[#written + 1] = main
         exported[#exported + 1] = { namespace = namespace, data = data, gaps = gaps }
       else
         failed[#failed + 1] = namespace

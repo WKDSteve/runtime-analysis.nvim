@@ -51,7 +51,7 @@ return function(H)
   end)
   eq(run(), "written", "the first run of the day")
   local target = drop.target(vault)
-  ok(target:match("/vault/[^/]+/aktuell$") ~= nil, "a subfolder per machine: " .. target)
+  ok(target:match("/vault/[^/]+/current$") ~= nil, "a subfolder per machine: " .. target)
   ok(uv.fs_stat(target .. "/manifest.json") ~= nil, "the manifest of export-all")
   local json = table.concat(vim.fn.readfile(target .. "/dropspec.json"), "\n")
   ok(json:find("runtime-telemetry-export/1", 1, true) ~= nil, "the format of export-all")
@@ -81,7 +81,7 @@ return function(H)
   )
   eq(drop.mask("(<string:3:00000000>)"), "(<string:3:00000000>)", "mask: a digest stays")
   local shared = drop.share_data({
-    info = { branch = "case-1", commit = "abc", inner = { branch = "x" } },
+    info = { branch = "case-1", commit = "abc", version = "1.0", note = "x", inner = {} },
     functions = {
       f = {
         calls = 2,
@@ -92,8 +92,8 @@ return function(H)
   })
   eq(
     vim.inspect(shared.info),
-    vim.inspect({ commit = "abc", inner = {} }),
-    "no branch names, the commit stays"
+    vim.inspect({ commit = "abc", version = "1.0" }),
+    "info: only the commit and the version"
   )
   eq(shared.functions.f.callers, nil, "no callers")
   eq(
@@ -114,7 +114,7 @@ return function(H)
   end
   drop.setup(vault, "box")
   target = drop.target(vault)
-  ok(target:match("/vault/box/aktuell$") ~= nil, "a name of its own: " .. target)
+  ok(target:match("/vault/box/current$") ~= nil, "a name of its own: " .. target)
   local gone = telemetry.new({ namespace = "dropgone", dir = store, flush_interval_ms = 0 })
   local other_mod = { go = function() end }
   gone.wrap(other_mod)
@@ -128,6 +128,7 @@ return function(H)
   vim.fn.writefile({ "{}" }, store .. "/telemetry/secretspace.json")
   eq(again(vault), "written", "with a second namespace")
   ok(uv.fs_stat(target .. "/dropgone.json") ~= nil, "both are there")
+  eq(vim.fn.glob(target .. "/*.md"), "", "no Markdown in the copy")
   eq(manifest().host, "box", "the name, not the host name")
   eq(manifest().skipped, nil, "no names of excluded namespaces")
   eq(manifest().skipped_count, 1, "only their number")
@@ -154,9 +155,33 @@ return function(H)
   local foreign = old("notes.md.write-tmp.1.2")
   eq(again(vault), "written", "after a namespace went away")
   eq(uv.fs_stat(target .. "/dropgone.json"), nil, "its data is removed")
-  eq(uv.fs_stat(target .. "/dropgone.md"), nil, "and its report")
   eq(uv.fs_stat(left), nil, "a left-over temp file of ours is removed")
   ok(uv.fs_stat(mine) ~= nil and uv.fs_stat(foreign) ~= nil, "foreign files stay")
+  -- a Markdown file an earlier manifest listed goes, one it does not name stays
+  local listed = old("dropspec.md")
+  eq(again(vault), "written", "over an older copy")
+  eq(uv.fs_stat(listed), nil, "Markdown of a listed namespace is removed")
+
+  -- an empty or unreadable store: nothing is written, removed or marked
+  local function snapshot()
+    local out = {}
+    for name in vim.fs.dir(target) do
+      out[#out + 1] = name .. ":" .. table.concat(vim.fn.readfile(target .. "/" .. name), "\n")
+    end
+    table.sort(out)
+    return table.concat(out, "\n")
+  end
+  local kept = snapshot()
+  paths.dir = function()
+    return root .. "/no-store"
+  end
+  vim.fn.delete(mark_of(vault))
+  eq(run(), "empty", "an empty store")
+  ok(snapshot() == kept, "the copy is as it was")
+  eq(uv.fs_stat(mark_of(vault)), nil, "and the day is not marked")
+  paths.dir = function()
+    return store
+  end
   telemetry.set_export_exclude(had_exclude)
 
   -- typing holds the next step back

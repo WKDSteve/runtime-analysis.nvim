@@ -1,5 +1,5 @@
 ---@module 'runtime-analysis.telemetry.drop'
---- The state of this machine, put once a day into a folder of the user's: `<folder>/<host>/aktuell/`, in the format of
+--- The state of this machine, put once a day into a folder of the user's: `<folder>/<host>/current/`, as the JSON files of
 --- `export-all`. Off unless `export.drop` names a folder (a vault shared by several machines, say: each writes only
 --- into its own subfolder).
 ---
@@ -62,7 +62,7 @@ end
 ---@param folder string
 ---@return string
 function M.target(folder)
-  return folder .. "/" .. M.name() .. "/aktuell"
+  return folder .. "/" .. M.name() .. "/current"
 end
 
 ---A number of six or more digits says too much (a case, a customer, an account): only its length stays. The digests of
@@ -108,17 +108,24 @@ local function mask_bucket(bucket)
   bucket.values, bucket.n = values, n
 end
 
-local function drop_branches(value)
-  if type(value) == "table" then
-    value.branch = nil
-    for _, inner in pairs(value) do
-      drop_branches(inner)
+---What of `info` may leave the machine: it takes any string a caller puts in, so this is a list of what stays.
+local SHARED_INFO = { "commit", "version" }
+
+---@param info table|nil
+---@return table|nil
+local function shared_info(info)
+  local out = {}
+  for _, field in ipairs(SHARED_INFO) do
+    local value = type(info) == "table" and info[field] or nil
+    if type(value) == "string" or type(value) == "number" then
+      out[field] = value
     end
   end
+  return next(out) and out or nil
 end
 
 ---A copy of the stored data as it may leave the machine: long numbers as their length, no callers (paths of source
----files), no branch names.
+---files), of `info` only the commit and the version.
 ---@param data RA.Telemetry.Data
 ---@return RA.Telemetry.Data
 function M.share_data(data)
@@ -128,7 +135,7 @@ function M.share_data(data)
     mask_bucket(stats.args)
     mask_bucket(stats.error_fp)
   end
-  drop_branches(copy.info)
+  copy.info = shared_info(copy.info)
   return copy
 end
 
@@ -177,7 +184,8 @@ local function tidy(target, before, gone)
     local remove = gone[entry.namespace]
     for _, file in ipairs(files_of(entry.namespace)) do
       ours[file] = true
-      if remove then
+      -- the copy has no Markdown: one an earlier run listed goes as well
+      if remove or file:match("%.md$") then
         uv.fs_unlink(target .. "/" .. file)
       end
     end
@@ -214,19 +222,22 @@ local function first_line(path)
 end
 
 ---Export into `target` and tidy up; runs inside a coroutine, which it suspends while the export goes on.
----@return "written"|"failed"
+---@return "written"|"failed"|"empty"
 local function export_into(target)
   local telemetry = require("runtime-analysis.telemetry")
   local store = require("runtime-analysis.telemetry.store")
   local co = coroutine.running()
+  local namespaces = store.namespaces({ dir = require("runtime-analysis.telemetry.paths").dir() })
+  -- nothing there, or nothing readable: that says nothing about what is gone, so nothing is written or removed
+  if #namespaces == 0 then
+    return "empty"
+  end
   vim.fn.mkdir(target, "p")
   local before = read_json(target .. "/manifest.json")
 
   -- gone: no longer in the store, or excluded by now. One that is only unreadable today keeps its files.
   local there, excluded = {}, {}
-  for _, namespace in
-    ipairs(store.namespaces({ dir = require("runtime-analysis.telemetry.paths").dir() }))
-  do
+  for _, namespace in ipairs(namespaces) do
     there[namespace] = true
   end
   for _, namespace in ipairs(telemetry.export_exclude()) do
@@ -241,12 +252,13 @@ local function export_into(target)
     ready = M.idle,
     share = {
       host = M.name(),
+      markdown = false,
       data = M.share_data,
       record = keep_richer,
       manifest = function(overview)
         -- names of what is left out are not for the copy, only how many there are
         overview.skipped_count, overview.skipped = #overview.skipped, nil
-        drop_branches(overview.code)
+        overview.code = shared_info(overview.code)
         local listed = {}
         for _, entry in ipairs(overview.namespaces) do
           listed[entry.namespace] = entry
@@ -256,6 +268,7 @@ local function export_into(target)
           if now then
             now.coverage = now.coverage or entry.coverage
           elseif not gone[entry.namespace] then
+            entry.info = shared_info(entry.info)
             table.insert(overview.namespaces, entry)
           end
         end
@@ -273,7 +286,7 @@ local function export_into(target)
 end
 
 ---Write today's state now, unless it is there already, another session is at it or there is no folder.
----@param done? fun(outcome: "written"|"failed"|"off"|"missing"|"done"|"busy")
+---@param done? fun(outcome: "written"|"failed"|"empty"|"off"|"missing"|"done"|"busy")
 function M.run(done)
   done = done or function() end
   local folder = M.folder()
