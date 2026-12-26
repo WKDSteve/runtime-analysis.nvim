@@ -44,9 +44,10 @@ Plus |:RA-provenance|, |:RA-inspect|, |:RA-usage| and `runtime-analysis.bench`
 
   - Neovim 0.11 or later (`vim.system`)
   - lib.nvim (https://github.com/WKDSteve/lib.nvim) — hard dependency:
-    `net.curl`'s `fetch_raw`/`fetch_raw_blocking` for the request runner,
+    `net.curl`'s `fetch_raw` for the request runner,
     `usercmd.composer` for |:RA|, `progress` for the sending/cancel
-    indicator and telemetry's own reports, `fs.project_key` + `cache.disk`
+    indicator and the run counter of `:RA startup profile`,
+    `fs.project_key` + `cache.disk`
     for request history (and telemetry's own persistence), `fs.find_root` +
     `fs.json` for environment files (|:RA-env|), plus `git`, `ui.kit`,
     `usercmd`, `notify` and `autocmd`.
@@ -54,6 +55,9 @@ Plus |:RA-provenance|, |:RA-inspect|, |:RA-usage| and `runtime-analysis.bench`
 
 Optional:
 
+  - ui.nvim (https://github.com/WKDSteve/ui.nvim) — `ui.kit` for the report
+    floats, a prompt and the history/environment pickers; without it
+    `:messages`, `vim.ui.input` and `vim.ui.select`.
   - mdview.nvim (https://github.com/WKDSteve/mdview.nvim) — renders a
     telemetry report as a live browser tab (`report_style = "mdview"`).
     Soft dependency throughout, `pcall`-guarded.
@@ -199,9 +203,11 @@ see docs/BINDINGS.md in the repository for the full reasoning.
   see |:RA-cancel| below, which does the same thing on request.
 
   The response pane is reused across sends and never steals focus from
-  the request buffer. A `Content-Type: application/json` body is
-  pretty-printed with real `json` filetype/folding, reset to plain on the
-  next call if that response is not JSON.
+  the request buffer. A body whose `Content-Type` names JSON is
+  pretty-printed with real `json` filetype/folding (one that does not
+  decode, or whose numbers would not survive re-printing, stays as sent),
+  reset to plain on the next call if that response is not JSON. The
+  response buffer is not modifiable.
 
                                                 *runtime-analysis-multi-request*
 Multiple requests, and real files ~
@@ -282,8 +288,8 @@ Response assertions ~
                                 values of environments stay out.
 
                                                             *:RA-history*
-:RA history                    Open a vim.ui.select picker (whichever
-                                picker UI is already configured) over
+:RA history                    Open a picker (`ui.kit.select` with
+                                ui.nvim, else `vim.ui.select`) over
                                 every send this project has recorded,
                                 newest first: "date  status  duration
                                 size  METHOD  url".
@@ -312,7 +318,7 @@ Response assertions ~
 :RA env [name]                  With `name` (`<Tab>`-completed), select it
                                 as the active environment `{{var}}`
                                 placeholders resolve against. With none,
-                                vim.ui.select over every name the project's
+                                a picker over every name the project's
                                 env files define. See
                                 |runtime-analysis-environments| below.
                                 Session-scoped, not persisted across
@@ -348,8 +354,9 @@ Response assertions ~
                                 |runtime-analysis-provenance| below.
 
                                                              *:RA-usage*
-:RA usage                       Report keymap/command press counts
-                                collected since |:RA-usage-start|. A kit
+:RA usage                       Report keymap/command press counts,
+                                earlier sessions included. Only while
+                                tracking runs (|:RA-usage-start|). A kit
                                 float if `ui.kit` is available,
                                 `vim.notify` otherwise.
 
@@ -358,8 +365,11 @@ Response assertions ~
                                 before this.
 
                                                         *:RA-usage-stop*
-:RA usage stop                  Stop counting. Collected counts stay
-                                readable via |:RA-usage|.
+:RA usage stop                  Stop counting and write the counts to
+                                disk. |:RA-usage| then only warns;
+                                `:RATelemetry status` still lists the
+                                namespace `runtime-analysis.usage`, and the
+                                next start continues from it.
 
                                 See |runtime-analysis-usage| below.
 
@@ -491,10 +501,12 @@ Variables and environments ~
   to curl: request history (above) and the "-> sending ..." placeholder
   both keep the literal `{{token}}`, never the value it resolved to. A
   request with no placeholders at all is unaffected even with no
-  environment selected. Referencing an undefined variable, or one with no
-  environment selected at all, is a `vim.notify` error naming exactly what
-  is missing — never a silent `{{name}}` sent to a real server as a
-  literal string.
+  environment selected. With placeholders and nothing selected, a
+  `vim.ui.select` chooser offers the defined environments and the request is
+  sent with the one you pick; it is an error only when none is defined. A
+  variable the selected environment does not define is a `vim.notify` error
+  naming exactly which one is missing — never a silent `{{name}}` sent to a
+  real server as a literal string.
 
                                       *runtime-analysis-curl-import-export*
 curl import/export ~
