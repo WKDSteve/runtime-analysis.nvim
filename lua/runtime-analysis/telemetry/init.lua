@@ -1914,12 +1914,15 @@ end
 ---`export_all` spread over the event loop, one namespace per turn, for a run nobody asked for and that must not be
 ---felt. The files are the same.
 ---@param target_dir string
----@param opts? table  # as `export_all`
+---@param opts? table  # as `export_all`; `ready` (a function): a step waits while it answers false
 ---@param done fun(written: string[], failed: string[])
 function M.export_all_async(target_dir, opts, done)
   local job = registry.quietly(export_prepare, target_dir, opts)
   local at = 0
   local function next_step()
+    if opts and opts.ready and not opts.ready() then
+      return vim.defer_fn(next_step, 500)
+    end
     at = at + 1
     local namespace = job.namespaces[at]
     local ok, err = pcall(registry.quietly, namespace and job.step or job.finish, namespace)
@@ -1944,7 +1947,9 @@ function export_prepare(target_dir, opts)
 
   pcall(M.flush_all)
 
-  local host = (vim.uv or vim.loop).os_gethostname()
+  -- `share` changes what goes out, for a copy that leaves the machine by itself (telemetry/drop.lua)
+  local share = opts.share or {}
+  local host = share.host or (vim.uv or vim.loop).os_gethostname()
   local startup_report = require("runtime-analysis.telemetry.startup").report()
   local written, failed, json_written = {}, {}, {}
   local exported, skipped = {}, {}
@@ -1960,6 +1965,9 @@ function export_prepare(target_dir, opts)
       }
     end
     local data = wanted and store.load_readonly(namespace, cache_opts) or nil
+    if data and share.data then
+      data = share.data(data)
+    end
     if data then
       local base = target_dir .. "/" .. store.sanitize(namespace)
       local gaps
@@ -1976,7 +1984,7 @@ function export_prepare(target_dir, opts)
             stats.class, stats.role, stats.module = meta.class, meta.role, meta.module
           end
         end
-        local encoded = require("lib.lua.json").encode({
+        local record = {
           schema = EXPORT_SCHEMA,
           namespace = namespace,
           exported_at = os.time(),
@@ -1985,7 +1993,12 @@ function export_prepare(target_dir, opts)
           gaps = gaps,
           startup = startup_of(namespace, modules, startup_report),
           data = data,
-        })
+        }
+        if share.record then
+          share.record(base .. ".json", record)
+          gaps = record.gaps
+        end
+        local encoded = require("lib.lua.json").encode(record)
         ok = encoded ~= nil and report_file.write(base .. ".json", { encoded }) or false
         if ok then
           json_written[#json_written + 1] = base .. ".json"
@@ -2003,7 +2016,11 @@ function export_prepare(target_dir, opts)
   function job.finish()
     local manifest
     if opts.json ~= false then
-      local encoded = require("lib.lua.json").encode(build_manifest(host, exported, skipped))
+      local overview = build_manifest(host, exported, skipped)
+      if share.manifest then
+        share.manifest(overview)
+      end
+      local encoded = require("lib.lua.json").encode(overview)
       if encoded ~= nil and report_file.write(target_dir .. "/manifest.json", { encoded }) then
         manifest = target_dir .. "/manifest.json"
       end

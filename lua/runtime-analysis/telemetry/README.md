@@ -157,12 +157,20 @@ to shadow the new one in `M.get()`/`M.instances()` forever.
 
 `export = { drop = ... }` in the lazy setup (a path, or a function returning one; off by default) puts the state of this
 machine once a day into `<folder>/<host>/aktuell/`, in the format of `export-all` and with the same excluded
-namespaces. A folder shared by several machines works: each writes into its own subfolder.
+namespaces. A folder shared by several machines works: each writes into its own subfolder. `export.drop_name` sets the
+name of that subfolder and of the `host` in the files; without it both are the host name.
 
-- It runs about a minute after the start, one namespace per turn of the event loop. Nothing happens on exit.
+- It runs about a minute after the start, one namespace per turn of the event loop and only while nothing was typed for
+  two seconds. Nothing happens on exit.
 - A folder that does not exist is not created; `:checkhealth runtime-analysis` says so.
-- Two Neovims do not write at the same time: one takes the day with a lock file under `stdpath("state")`.
-- A file of a namespace that no longer exists stays; `manifest.json` lists the current ones.
+- Two Neovims do not write at the same time: the run holds a lock under `stdpath("state")`, and a session that finds it
+  held skips.
+- Files of a namespace that is gone or excluded by now are removed, and temp files of a write that never finished; only
+  files the last `manifest.json` there names.
+- A session that knows less (`wrapped`, `gaps`, `startup` come from running instances) keeps what was there and names it
+  in `carried`.
+- It carries less than `export-all`: numbers of six or more digits only as their length, no branch names (the commit
+  stays), no callers, and of the excluded namespaces only their number (`skipped_count`).
 - It only writes files. Committing them is up to you.
 
 ## Scope — whole table, some functions, or one function

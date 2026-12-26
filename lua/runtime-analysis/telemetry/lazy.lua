@@ -75,7 +75,7 @@ local config_validate = require("runtime-analysis.config.validate")
 -- `ExtraTarget` accepts -- see `validate_opts` below, called once at the top
 -- of `M.setup()`.
 local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export", "retention_days", "at_load" }
-local KNOWN_EXPORT_OPTS = { "dir", "drop", "exclude" }
+local KNOWN_EXPORT_OPTS = { "dir", "drop", "drop_name", "exclude" }
 local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
 local KNOWN_EXTRA_OPTS =
@@ -592,7 +592,7 @@ function M.setup(opts)
   end
 
   if type(opts.export) == "table" then
-    local ok, err = pcall(require("runtime-analysis.telemetry.drop").setup, opts.export.drop)
+    local ok, err = pcall(require("runtime-analysis.telemetry.drop").setup, opts.export.drop, opts.export.drop_name)
     if not ok then
       notify.warn(tostring(err))
     end
