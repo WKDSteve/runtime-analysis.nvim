@@ -153,6 +153,14 @@ old instance, `new()` a fresh one for the same namespace) — and is handled
 silently: the dead instance is dropped from the registry rather than left
 to shadow the new one in `M.get()`/`M.instances()` forever.
 
+### Several Neovims at once
+
+A flush reads the file of a namespace, adds the session's counts and writes it whole, under one lock for
+the store (`.flush.lock`), so sessions that flush at the same time add up. A session that finds the file held
+keeps its counts for the next flush. At exit it waits 100 ms at most and then puts them into
+`<namespace>.json.delta.<pid>.<time>`, which the next flush of any session takes in. A file that exists but cannot be
+read is never overwritten.
+
 ### A daily copy in a folder of your own
 
 `export = { drop = ... }` in the lazy setup (a path, or a function returning one; off by default) puts the state of this
