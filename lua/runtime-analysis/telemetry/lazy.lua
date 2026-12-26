@@ -592,7 +592,11 @@ function M.setup(opts)
   end
 
   if type(opts.export) == "table" then
-    local ok, err = pcall(require("runtime-analysis.telemetry.drop").setup, opts.export.drop, opts.export.drop_name)
+    local ok, err = pcall(
+      require("runtime-analysis.telemetry.drop").setup,
+      opts.export.drop,
+      opts.export.drop_name
+    )
     if not ok then
       notify.warn(tostring(err))
     end
