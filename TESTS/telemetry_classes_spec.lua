@@ -36,6 +36,7 @@ return function(H)
     "function M.fn()",
     "  return function() return 2 end",
     "end",
+    "function M.nothing() end",
     "function M.locked()",
     "  return setmetatable({ call = function() end }, { __metatable = false })",
     "end",
@@ -51,7 +52,7 @@ return function(H)
   t.wrap_loaded("clsfix", {
     factories = {
       ["clsfix.queue"] = { "new" },
-      ["clsfix.handle"] = { "new", "fn", "locked" },
+      ["clsfix.handle"] = { "new", "fn", "nothing", "locked" },
     },
   })
 
@@ -66,6 +67,7 @@ return function(H)
   eq(h.call(), 1, "a closure")
   handle.new().call()
   eq(handle.fn()(), 2, "a returned function")
+  eq(select("#", handle.nothing()), 0, "a factory that returns nothing still returns nothing")
   local locked = handle.locked()
   eq(vim.tbl_count(locked), 1, "no key is added")
   locked.call()

@@ -616,6 +616,9 @@ lazy.setup({
   `instances`, the number of objects it built.
 - An object with a locked metatable (`__metatable`) is left alone, and no key is added to any object. Objects built
   before the wrapping, and factories nobody named, are not measured.
+- After `unwrap()` the factory is the original again, but objects built meanwhile keep the counting layer around their
+  closures (it counts nothing any more). The same layer is what a caller sees who compares such a function by
+  identity (`off(handle.cb)`): it is not the function the object was built with.
 - Cost, measured once on one Windows desktop: a method call some 100 ns instead of next to nothing; building an
   instance about 0.2 µs more for a prototype class and 3 µs more for a handle of three closures. Nothing at all
   without `factories`.

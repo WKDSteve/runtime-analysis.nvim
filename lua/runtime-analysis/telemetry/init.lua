@@ -842,6 +842,9 @@ function M.new(opts)
           fn = originals[name],
         })
         local function pass(...)
+          if select("#", ...) == 0 then
+            return -- a factory that returns nothing keeps returning nothing
+          end
           if running then
             local ok, value = pcall(handle, (...))
             if ok then
