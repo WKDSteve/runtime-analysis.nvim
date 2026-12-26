@@ -58,15 +58,16 @@ happened.
 
 ## `telemetry` — the auto-instrumentation table
 
-The one key with structure of its own. Five sub-keys, all optional:
+The one key with structure of its own. Six sub-keys, all optional:
 
 | Sub-key | Shape | For |
 | --- | --- | --- |
 | `plugins` | `table<repo, opts>`, keyed by repo (`"WKDSteve/markdown.nvim"`) | plugins a plugin manager resolves. Only the lazy.nvim adapter is shipped |
 | `extra` | a list of targets | anything a plugin manager does *not* resolve — chiefly your own config |
-| `lib_nvim` | `{ profile_args?, timing?, persist?, dir? }` or `false` | lib.nvim's own aggregate, which wraps through `lib.strategies.telemetry_wrap` rather than `wrap_loaded()` |
+| `lib_nvim` | `{ profile_args?, timing?, persist?, dir?, deep?, inner?, factories? }` or `false` | lib.nvim's own aggregate, which wraps through `lib.strategies.telemetry_wrap` rather than `wrap_loaded()` |
 | `retention_days` | number | how many days of per-day timing every instance keeps (default 30) |
-| `export` | `{ dir?, exclude? }` | default target folder and left-out namespaces of `:RATelemetry export-all` |
+| `export` | `{ dir?, exclude?, drop?, drop_name? }` | default target folder and left-out namespaces of `:RATelemetry export-all`; `drop` names a folder that gets a copy of this machine's data once a day (off by default), `drop_name` its subfolder |
+| `at_load` | boolean | wrap the modules of `deep` targets the moment they are loaded (default `false`) |
 
 ### Instrumenting your own config (`extra`)
 
