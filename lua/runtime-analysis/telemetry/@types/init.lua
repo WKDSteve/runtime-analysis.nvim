@@ -312,6 +312,7 @@
 ---@field report_all fun(opts?: RA.Telemetry.ReportOpts): RA.Telemetry.Report[]
 ---@field markdown_all fun(opts?: RA.Telemetry.ReportOpts): string[]
 ---@field export_all fun(target_dir: string, opts?: { dir?: string, report_opts?: RA.Telemetry.ReportOpts, exclude?: string[], only?: string[], json?: boolean }): string[], string[], string[]
+---@field export_all_async fun(target_dir: string, opts?: table, done: fun(written: string[], failed: string[]))
 ---@field set_export_exclude fun(list: string[]|nil)
 ---@field export_exclude fun(): string[]
 ---@field status_reports fun(opts?: { dir?: string, report_opts?: RA.Telemetry.ReportOpts }): RA.Telemetry.StatusRow[]
@@ -394,7 +395,7 @@
 ---@class RA.Telemetry.LazyOpts
 ---@field plugins? table<string, RA.Telemetry.LazyPluginOpts>       # keyed by repo, e.g. "WKDSteve/markdown.nvim"
 ---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean, factories?: table<string, string[]> }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
----@field export? { exclude?: string[], dir?: string|fun(): string|nil }  # where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
+---@field export? { exclude?: string[], dir?: string|fun(): string|nil, drop?: string|fun(): string|nil }  # `drop`: see `telemetry/drop.lua`; where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
 ---@field at_load? boolean                                         # wrap the modules of deep targets the moment they are loaded (a searcher in `package.loaders`), default false
 ---@field retention_days? integer                                  # days of per-day timing kept on disk by every instance (default 30); longer than the measurement period

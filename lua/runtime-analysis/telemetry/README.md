@@ -153,7 +153,19 @@ old instance, `new()` a fresh one for the same namespace) — and is handled
 silently: the dead instance is dropped from the registry rather than left
 to shadow the new one in `M.get()`/`M.instances()` forever.
 
-### Scope — whole table, some functions, or one function
+### A daily copy in a folder of your own
+
+`export = { drop = ... }` in the lazy setup (a path, or a function returning one; off by default) puts the state of this
+machine once a day into `<folder>/<host>/aktuell/`, in the format of `export-all` and with the same excluded
+namespaces. A folder shared by several machines works: each writes into its own subfolder.
+
+- It runs about a minute after the start, one namespace per turn of the event loop. Nothing happens on exit.
+- A folder that does not exist is not created; `:checkhealth runtime-analysis` says so.
+- Two Neovims do not write at the same time: one takes the day with a lock file under `stdpath("state")`.
+- A file of a namespace that no longer exists stays; `manifest.json` lists the current ones.
+- It only writes files. Committing them is up to you.
+
+## Scope — whole table, some functions, or one function
 
 Instrumenting everything is rarely what you want and is the version with the
 highest on-cost. Scope narrows at four granularities:

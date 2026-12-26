@@ -1873,7 +1873,7 @@ local function startup_of(namespace, modules, startup_report)
   return out
 end
 
-local export_now
+local export_prepare
 
 ---Render every namespace's aggregate to its own Markdown file under
 ---`target_dir` — live this process, live a different one, or no live
@@ -1902,12 +1902,41 @@ local export_now
 ---@return string|nil manifest  # the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
 function M.export_all(target_dir, opts)
   -- the export's own calls into the libraries it measures are not the reader's
-  return registry.quietly(export_now, target_dir, opts)
+  return registry.quietly(function()
+    local job = export_prepare(target_dir, opts)
+    for _, namespace in ipairs(job.namespaces) do
+      job.step(namespace)
+    end
+    return job.finish()
+  end)
+end
+
+---`export_all` spread over the event loop, one namespace per turn, for a run nobody asked for and that must not be
+---felt. The files are the same.
+---@param target_dir string
+---@param opts? table  # as `export_all`
+---@param done fun(written: string[], failed: string[])
+function M.export_all_async(target_dir, opts, done)
+  local job = registry.quietly(export_prepare, target_dir, opts)
+  local at = 0
+  local function next_step()
+    at = at + 1
+    local namespace = job.namespaces[at]
+    local ok, err = pcall(registry.quietly, namespace and job.step or job.finish, namespace)
+    if not ok then
+      done({}, { tostring(err) })
+    elseif namespace then
+      vim.defer_fn(next_step, 20)
+    else
+      done(job.written, job.failed)
+    end
+  end
+  vim.defer_fn(next_step, 20)
 end
 
 ---@param target_dir string
 ---@param opts table|nil
-function export_now(target_dir, opts)
+function export_prepare(target_dir, opts)
   opts = opts or {}
   local cache_opts = { dir = opts.dir or paths.dir() }
   local only = opts.only and #opts.only > 0 and opts.only or nil
@@ -1919,7 +1948,8 @@ function export_now(target_dir, opts)
   local startup_report = require("runtime-analysis.telemetry.startup").report()
   local written, failed, json_written = {}, {}, {}
   local exported, skipped = {}, {}
-  for _, namespace in ipairs(store.namespaces(cache_opts)) do
+  local job = { namespaces = store.namespaces(cache_opts), written = written, failed = failed }
+  function job.step(namespace)
     local wanted = (not only or vim.tbl_contains(only, namespace))
       and not vim.tbl_contains(exclude, namespace)
     if not wanted then
@@ -1970,14 +2000,17 @@ function export_now(target_dir, opts)
     end
   end
 
-  local manifest
-  if opts.json ~= false then
-    local encoded = require("lib.lua.json").encode(build_manifest(host, exported, skipped))
-    if encoded ~= nil and report_file.write(target_dir .. "/manifest.json", { encoded }) then
-      manifest = target_dir .. "/manifest.json"
+  function job.finish()
+    local manifest
+    if opts.json ~= false then
+      local encoded = require("lib.lua.json").encode(build_manifest(host, exported, skipped))
+      if encoded ~= nil and report_file.write(target_dir .. "/manifest.json", { encoded }) then
+        manifest = target_dir .. "/manifest.json"
+      end
     end
+    return written, failed, json_written, manifest
   end
-  return written, failed, json_written, manifest
+  return job
 end
 
 ---@type string[]

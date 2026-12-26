@@ -180,6 +180,16 @@ function M.check()
   else
     h_warn("runtime-analysis.telemetry failed to load", { tostring(telemetry) })
   end
+  local drop_ok, drop = pcall(require, "runtime-analysis.telemetry.drop")
+  local folder = drop_ok and drop.folder() or nil
+  if folder then
+    if vim.fn.isdirectory(folder) == 1 then
+      h_ok("daily state goes to " .. drop.target(folder))
+    else
+      h_info("daily state is off here: the folder " .. folder .. " is not there")
+    end
+  end
+
   -- Runs the one-time move first, so whatever is still in an old folder
   -- afterwards really is a conflict and not just "not migrated yet".
   pcall(telemetry_paths.dir)
