@@ -21,10 +21,10 @@ opt-in the way telemetry's own auto-instrumentation (`opts.telemetry`) is.
 | `:RA cancel` | none | Discards the in-flight request's eventual result and shows `✗ cancelled`. A *logical* cancel, not a process kill — see [`commands.md`](commands.md) for why. Warns, does not error, when nothing is in flight. |
 | `:RA transcript on` / `:RA transcript off` | none | A Markdown protocol of this session's sends in a temporary file, live with mdview.nvim; `off` removes it. See [`commands.md`](commands.md). |
 | `:RA diagnose` | none | Writes the plugin's state to a temporary file and prints its path, to attach to a bug report. |
-| `:RA history` | none | `vim.ui.select` picker over this project's recorded sends (method/url/status/timestamp only — see [`commands.md`](commands.md)), newest first; picking one reopens it via `open_request`. |
+| `:RA history` | none | Picker (`ui.kit.select` with ui.nvim, else `vim.ui.select`) over this project's recorded sends (method/url/status/timestamp only — see [`commands.md`](commands.md)), newest first; picking one reopens it via `open_request`. |
 | `:RA history clear` | none | Clears this project's recorded history. No confirmation prompt. |
 | `:RA traffic` | none | One row per endpoint from the history: sends, ok/error/failed, median and max duration, last status, size and shape. Metadata and shapes only, never content. |
-| `:RA env [name]` | environment name, optional, `<Tab>`-completed | With `name`, selects it as the active environment `{{var}}` placeholders resolve against; with none, `vim.ui.select` over every name the project's env files define. See [`commands.md`](commands.md) for the file format. |
+| `:RA env [name]` | environment name, optional, `<Tab>`-completed | With `name`, selects it as the active environment `{{var}}` placeholders resolve against; with none, a picker over every name the project's env files define. See [`commands.md`](commands.md) for the file format. |
 | `:RA import` | none (or a range, e.g. `'<,'>RA import`) | Parses a `curl` command line — from the system clipboard, or the given range's lines — into a new request buffer. |
 | `:RA export` | none | Yanks the `###` block under the cursor as a shareable `curl` command line to the unnamed register. |
 | `:RA provenance <path>` | dotted path, e.g. `vim.notify` | Who wrapped this function right now — exact for this plugin's own telemetry wraps, best-effort (a `debug.getinfo` source location) for anyone else's. See [`commands.md`](commands.md). |
@@ -33,7 +33,7 @@ opt-in the way telemetry's own auto-instrumentation (`opts.telemetry`) is.
 | `:RA startup profile [runs]` | none | Starts Neovim `runs` times (default 5) under `--startuptime`, sequentially, and reports the per-file cost as a median with its spread beside it. The one measurement here that runs `--startuptime` rather than working around it -- and the only one that sees a file sourced before any plugin could have armed anything. `gf` opens the file on the row. |
 | `:RA startup probe` | none | Prints and yanks the `--cmd` command line that measures the startup itself -- the timer has to tick before the config is sourced, which a lazily loaded plugin cannot arrange for itself. |
 | `:RA inspect <module>` | a `package.loaded` key, `<Tab>`-completed live | Walks a live module table: functions, tables, metatables, what's shadowed through `__index`. See [`commands.md`](commands.md). |
-| `:RA usage` | none | Report keymap/command press counts collected since `:RA usage start`. See [`commands.md`](commands.md). |
+| `:RA usage` | none | Report keymap/command press counts, earlier sessions included. Only while tracking runs (`:RA usage start`). See [`commands.md`](commands.md). |
 | `:RA usage start` / `:RA usage stop` | none | Start/stop counting — opt-in, local-only, records what you pressed rather than what the code did. |
 | `:RA loaded snapshot <prefix> [name]` | module prefix, optional snapshot name | Persists a named capture of every currently-loaded module under `<prefix>` (`runtime-analysis.loaded`). See [`commands.md`](commands.md). |
 | `:RA loaded snapshots <prefix>` | module prefix | Lists saved loaded snapshots for `<prefix>`, newest first. See [`commands.md`](commands.md). |
@@ -195,7 +195,7 @@ Module: [`lua/runtime-analysis/loaded.lua`](../lua/runtime-analysis/loaded.lua).
 | `:RATelemetry disabled` | list namespaces currently disabled |
 | `:RATelemetry coverage` | which wrapped functions were never called |
 | `:RATelemetry gaps [namespace]` | what is loaded and not measured; with a namespace also the names |
-| `:RATelemetry export [path]` | JSON, or Markdown if `path` ends `.md` |
+| `:RATelemetry export [path]` | JSON; Markdown if `path` ends `.md`, PDF (needs pdfport.nvim) if it ends `.pdf` |
 | `:RATelemetry rescan` | wrap now what `deep` plugins and `extra` targets required since their last look, without a reset; runs by itself after VimEnter and in idle moments (at most every 30 s) |
 | `:RATelemetry export-all [<dir>] [--only=<ns>,…]` | one Markdown report and the raw aggregate as JSON (`<ns>.md`, `<ns>.json`, with schema, host, time, the wrapped keys of running instances and the startup cost, when known) per namespace, plus one `manifest.json` (host, export time, `retention_days`, code state, per namespace collection start, sessions, function count, day range, `info`, and the left-out namespaces with the reason) found on disk into `<dir>` — not limited to this session's live instances, which are flushed first. Without `<dir>` it uses `telemetry.export.dir` (a path or a function; an existing folder is never overwritten, the next free `<dir>_2` is used). `telemetry.export.exclude` leaves namespaces out; `--only=` exports just the named ones, excluded ones included |
 | `:RATelemetry open [ns]` | render + open (`report_style`: `auto`/`kit`/`preview-tab`/`mdview`/`file`/`html`) |
@@ -233,7 +233,7 @@ Vim navigation.
 
 None user-facing — nothing here watches buffer or window events, and every
 *action* is triggered directly by a command. Thirteen real registrations exist
-across eight groups, every one of them opt-in plumbing behind telemetry, usage
+across seven groups, every one of them opt-in plumbing behind telemetry, usage
 tracking or an active stall measurement rather than something a keymap could
 ever collide with.
 

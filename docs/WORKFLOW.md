@@ -23,12 +23,12 @@ match, a quickfix entry on a mismatch — cheap enough to leave in a
 committed `.http` file permanently rather than writing a separate test for
 "does the health endpoint still return 200."
 
-The response split shows the body as the server sent it — often one long,
-unindented line for a JSON API. If you have
-[`data.nvim`](https://github.com/WKDSteve/data.nvim) installed, `:JSON
-pretty` in that split reformats it in place, and `:JSON lines`/`:JSON
-filter` flatten a large payload down to the one or two fields you're
-actually checking.
+A body whose `Content-Type` names JSON is pretty-printed, with `json`
+highlighting and folding; one that does not decode, or holds numbers that
+would not survive re-printing, stays as sent. The response buffer is not
+modifiable: `:RA yank` puts the body into a register, so you can paste it
+into a buffer of your own and work on it there, for example with
+[`data.nvim`](https://github.com/WKDSteve/data.nvim)'s `:JSON` commands.
 
 ## `.http` files are the collection; `:RA history` is the recall
 
@@ -181,7 +181,7 @@ wrap, and a plugin wrapped façade-only (`deep = false`).
 ```
 
 For every plugin `opts.telemetry.plugins` configures that is loaded right
-now: if it already has data, back it up (one `vim.ui.input()` prompt for a
+now: if it already has data, back it up (one input prompt for a
 directory, for the whole run — not one per plugin; declining leaves
 everything untouched rather than resetting some plugins without a backup),
 `reset()`, re-wrap (see above), and restart. Plain `SetupAll` uses each

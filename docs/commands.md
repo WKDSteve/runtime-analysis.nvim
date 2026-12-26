@@ -184,7 +184,8 @@ this into the real payload a GraphQL server actually expects,
 the server, the identical pattern `parse.lua`'s own `Auth:` shorthand
 already establishes for `Authorization`. No query at all with a
 variables block that is not valid JSON is a real, named error, not a
-silently empty `variables: {}`.
+silently empty `variables: {}`: a variables block that does not decode to a
+JSON object or array fails the send.
 
 Runs **after** `{{var}}` resolution, not before —
 so a placeholder inside the query or the variables block resolves the
@@ -289,8 +290,9 @@ any option whose name looks like a secret (`token`, `key`, `auth`, ...).
 
 ## `:RA history`
 
-Opens a `vim.ui.select` picker (whichever picker UI is already configured
-— telescope, fzf-lua, snacks, or Neovim's own default) over every send
+Opens a picker (with ui.nvim installed `ui.kit.select`, which hands over to
+a replaced `vim.ui.select` — telescope, fzf-lua, snacks — and otherwise uses
+its own chooser; without ui.nvim plain `vim.ui.select`) over every send
 this project has recorded, newest first, formatted as `date  status
 duration  size  METHOD url`. A send without an answer shows the start of its
 reason in place of the status, on one line and ten columns wide (`curl: (7)…`);
@@ -303,9 +305,9 @@ or write `{{var}}` and keep the value in `:RA env`.
 Reports (does not error) when there is nothing recorded yet for this
 project.
 
-`vim.ui.select` rather than the quickfix list docmap.nvim's own
+A picker rather than the quickfix list docmap.nvim's own
 commands favor: this is "pick exactly one thing and act on it", not "here
-are several locations to jump through" — the native pick-one primitive is
+are several locations to jump through" — a pick-one primitive is
 the right one for this shape of question.
 
 ### `runtime-analysis.history` — what is recorded, and what is not
@@ -415,8 +417,7 @@ a backup step meaningfully protects anything worth the friction.
 name a project's own files define). With an argument,
 selects that environment directly (or reports the available names if it
 doesn't exist, rather than silently doing nothing); with none, offers every
-defined name via `vim.ui.select`, the same picker `:RA history` already
-uses. **Session-scoped, not persisted across restarts** — which environment
+defined name in the same kind of picker `:RA history` uses. **Session-scoped, not persisted across restarts** — which environment
 you meant is a fact about the current editing session, not one worth
 writing to disk.
 
@@ -484,10 +485,12 @@ the one real outgoing request.
 A request with no `{{placeholder}}` at all is entirely unaffected by any of
 this — `M.resolve` returns it unchanged, even with no environment ever
 selected, so a plain hardcoded request works exactly as it always has.
-Referencing a variable with nothing selected, or one the selected
-environment doesn't define, is a clear `vim.notify` error naming exactly
-which variable is missing — never a silent `{{name}}` sent to a real server
-as a literal string.
+Sending a request with placeholders while nothing is selected offers the
+defined environments in a `vim.ui.select` chooser and sends with the one you
+pick; it is an error only when no environment is defined at all. A variable
+the selected environment doesn't define is a `vim.notify` error naming
+exactly which one is missing — never a silent `{{name}}` sent to a real
+server as a literal string.
 
 ## Response assertions (`# @expect status N`)
 
@@ -741,9 +744,13 @@ feature in this plugin that records *what the person did* rather than
 
 ```vim
 :RA usage start   " begin counting — nothing runs before this
-:RA usage         " report current counts
-:RA usage stop    " stop counting; collected counts stay readable
+:RA usage         " report current counts (only while tracking runs)
+:RA usage stop    " stop counting; the counts are written to disk
 ```
+
+After `stop`, `:RA usage` only warns that tracking is not running. The counts
+are persisted under the namespace `runtime-analysis.usage`: `:RATelemetry
+status` still lists them, and the next `:RA usage start` continues from them.
 
 **Opt-in, local, and never grows a "share this" feature** — the exact
 posture the roadmap entry itself demanded before naming the feature worth
@@ -989,7 +996,8 @@ With `deep = false` the target stays at its façade.
 
 Per-target options: `mains` (required), `namespace` (required), `deep`
 (default **true** here, unlike a plugin's façade-first default),
-`profile_args`, `timing`, `persist`, `dir`, `wrap_at`.
+`profile_args`, `timing`, `errors` (on unless `false`), `persist`, `dir`,
+`wrap_at`.
 
 **Only a genuinely empty or recognized argument acts.** An unknown
 subcommand reports what it expected rather than falling through to a
@@ -1027,7 +1035,7 @@ not `:DocMap browse ...`, split along the same "does something" vs.
 
 - **No keymaps, and no user-facing autocommands.** See
   [`BINDINGS.md`](BINDINGS.md) — every entry point here is one of the
-  commands above. The eleven real registrations that do exist are opt-in
+  commands above. The thirteen real registrations that do exist are opt-in
   plumbing behind telemetry, usage tracking or a running stall measurement,
   all listed there; nothing watches buffer or window events.
 - **`M.open_request`/`M.setup` are Lua API, not commands.** Documented in

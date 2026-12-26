@@ -13,7 +13,7 @@ lives here.
 | `curl` on `PATH` | required for `:RA send` only — every other feature works without it |
 | [mdview.nvim](https://github.com/WKDSteve/mdview.nvim) | optional, soft: renders a telemetry report as a live browser tab |
 | [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) | optional, soft: `.pdf` export of a telemetry report |
-| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | optional, soft: `ui.kit`'s `viewer`/`input` back every report float and a couple of prompts, falling back to `:messages`/`vim.ui.input` when absent |
+| [ui.nvim](https://github.com/WKDSteve/ui.nvim) | optional, soft: `ui.kit`'s `viewer`/`input`/`select` back every report float, a prompt and the history/environment pickers, falling back to `:messages`/`vim.ui.input`/`vim.ui.select` when absent |
 
 `:checkhealth runtime-analysis` verifies all of it on your own system.
 
@@ -101,9 +101,9 @@ Not a convenience import — this plugin is the reason several of these exist:
 
 | Module | Used for |
 | --- | --- |
-| `net.curl` (`fetch_raw`, `fetch_raw_blocking`) | the request runner. This plugin is the reason both exist: the HTTP status code and the response headers were not exposed by that module at all before |
+| `net.curl` (`fetch_raw`) | the request runner. This plugin is the reason it exists: the HTTP status code and the response headers were not exposed by that module at all before |
 | `bindings.usercmd.composer` | `:RA` as one compound, `<Tab>`-completed verb |
-| `progress` | the sending/cancel indicator, and telemetry's own reports |
+| `progress` | the sending/cancel indicator, and the run counter of `:RA startup profile` |
 | `fs.project_key` + `cache.disk` | per-project request history, and telemetry persistence |
 | `fs.find_root` + `fs.json` | the environment files behind `:RA env` |
 | `git`, `usercmd`, `notify`, `autocmd` | the ordinary plumbing |
@@ -111,7 +111,7 @@ Not a convenience import — this plugin is the reason several of these exist:
 `ui.kit` moved out of `lib.nvim` into the separate
 [ui.nvim](https://github.com/WKDSteve/ui.nvim) in 2026-09 — see the
 Requirements table above; it backs every report float but is optional,
-degrading to `:messages`/`vim.ui.input`.
+degrading to `:messages`/`vim.ui.input`/`vim.ui.select`.
 
 ## The `curl` dependency popup
 

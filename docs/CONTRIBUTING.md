@@ -62,8 +62,8 @@ lazy-loaded dev copy will look broken for exactly that reason.
 | --- | --- |
 | `lua/runtime-analysis/telemetry/` | Call counting: instrumentation, namespaces, on-disk format, snapshots |
 | `lua/runtime-analysis/startup/` | Stall detection — the libuv lateness timer and the plugin-load attribution |
-| `lua/runtime-analysis/bindings/` | The `:RA` and `:RATelemetry` route trees, and the autocommands |
-| `lua/runtime-analysis/config/` | The five `setup()` keys, their defaults and validation |
+| `lua/runtime-analysis/bindings/` | The `:RA` route tree and the `:RARequest`/`:RASend` aliases (`:RATelemetry` is `telemetry/command.lua`) |
+| `lua/runtime-analysis/config/` | The six `setup()` keys, their defaults and validation |
 | `lua/runtime-analysis/@types/` | Shared type definitions |
 | `scripts/gen_map.lua` | The generated module map — this is one of the two repositories in the collection that ships one |
 | `doc/`, `docs/` | The vimdoc, and everything the README links to |
@@ -73,8 +73,9 @@ lazy-loaded dev copy will look broken for exactly that reason.
 
 1. Put the measurement in the area module it belongs to; the command layer
    renders, the area measures.
-2. Route it in `lua/runtime-analysis/bindings/`, with completion over every
-   closed argument set. `:RA` runs something, `:RATelemetry` reports on what has
+2. Route it in `lua/runtime-analysis/bindings/` (`:RA`) or
+   `lua/runtime-analysis/telemetry/command.lua` (`:RATelemetry`), with
+   completion over every closed argument set. `:RA` runs something, `:RATelemetry` reports on what has
    already run — a new verb goes on the side of that split it actually belongs
    to.
 3. If it writes anything to disk, treat the format as an interface: another
