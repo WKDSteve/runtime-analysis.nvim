@@ -30,13 +30,13 @@ local pack = table.pack or function(...)
   return { n = select("#", ...), ... }
 end
 
---- container table -> field name -> site
----@type table<table, table<string, table>>
 --- Above 0 while telemetry does its own work (a flush, an export): it calls the same libraries it measures, and
 --- those calls are not the reader's.
 M.quiet_depth = 0
 
----Run `fn` without counting what it calls.
+---Run `fn` without counting what it calls. `fn` must not yield: the depth is restored when it returns, and a
+---coroutine left suspended would keep everything uncounted. Flush and export do not (a spec checks it); `vim.wait`
+---inside them does not yield, but callbacks it runs meanwhile are not counted either.
 ---@param fn function
 ---@return any ...
 function M.quietly(fn, ...)
@@ -49,7 +49,26 @@ function M.quietly(fn, ...)
   return unpack_(res, 2, res.n)
 end
 
+--- container table -> field name -> site
+---@type table<table, table<string, table>>
 local sites = setmetatable({}, { __mode = "k" })
+
+--- wrapper -> its site
+---@type table<function, table>
+local by_wrapper = setmetatable({}, { __mode = "k" })
+
+---True when every subscriber of `site` gives way to `namespace` (`wants.yields_to`).
+---@param site table
+---@param namespace string|nil
+---@return boolean
+local function all_yield_to(site, namespace)
+  for _, s in ipairs(site.subs) do
+    if s.yields_to ~= namespace then
+      return false
+    end
+  end
+  return namespace ~= nil and #site.subs > 0
+end
 
 -- ---------------------------------------------------------------------------
 -- Flags
@@ -324,9 +343,31 @@ function M.attach(container, field, key, inst, wants)
   end
 
   local site = by_field[field]
+  if site and wants.yields_to then
+    -- the namespace this one gives way to is here already: it alone counts
+    for _, s in ipairs(site.subs) do
+      if s.inst.namespace == wants.yields_to then
+        return true
+      end
+    end
+  elseif site then
+    -- and the other way round, when it arrives second
+    for i = #site.subs, 1, -1 do
+      if site.subs[i].yields_to == inst.namespace then
+        table.remove(site.subs, i)
+      end
+    end
+  end
   if not site then
+    -- `original` can be the wrapper of a namespace that gives way to this one (a facade holding a module's
+    -- function): wrap what is behind it, so a call through here is not counted twice
+    local inside = by_wrapper[original]
+    if inside and all_yield_to(inside, inst.namespace) then
+      original = inside.original
+    end
     site = { container = container, field = field, original = original, subs = {}, depth = 0 }
     site.wrapper = make_wrapper(site)
+    by_wrapper[site.wrapper] = site
     by_field[field] = site
     container[field] = site.wrapper
   elseif container[field] ~= site.wrapper then
@@ -355,6 +396,7 @@ function M.attach(container, field, key, inst, wants)
       s.errors, s.outermost_only = wants.errors, wants.outermost_only
       s.callers = wants.callers
       s.inner = wants.inner
+      s.yields_to = wants.yields_to
       s.sample = wants.sample
       refresh(site)
       return true
@@ -370,6 +412,7 @@ function M.attach(container, field, key, inst, wants)
     outermost_only = wants.outermost_only or false,
     callers = wants.callers or false,
     inner = wants.inner,
+    yields_to = wants.yields_to,
     sample = wants.sample,
   }
   refresh(site)

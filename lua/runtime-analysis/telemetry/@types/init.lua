@@ -34,6 +34,7 @@
 ---@field except? string[]                     # wrap everything but these
 ---@field filter? fun(name: string, fn: function): boolean
 ---@field skip? fun(container: table, field: string): boolean # leave a function to another namespace (not counted as "not measured")
+---@field yields_to? string                    # a namespace that wins: where it wraps the same function, this instance does not count
 ---@field inner_source? string                 # source prefix ("@.../lua/lib/"): calls from there are also counted as `inner`
 ---@field profile_args? boolean                # fingerprint arguments for these functions
 ---@field time? boolean                        # measure duration for these functions

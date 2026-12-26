@@ -432,6 +432,8 @@ local function wrap_lib_modules(lib_opts, aggregate, at_load)
       skip = function(container, field)
         return vim.tbl_contains(registry.info(container, field).namespaces, aggregate)
       end,
+      -- at load a module can be wrapped before the aggregate gets to the same function: the aggregate wins
+      yields_to = aggregate,
       -- asking for the caller costs about 1 µs per call (counting alone: some 30 ns), so only on request
       inner_source = lib_opts.inner and root or nil,
     },

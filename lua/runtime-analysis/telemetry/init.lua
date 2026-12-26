@@ -651,6 +651,7 @@ function M.new(opts)
         outermost_only = target_opts.outermost_only or false,
         callers = target_opts.call_tree or false,
         inner = target_opts.inner_source,
+        yields_to = target_opts.yields_to,
         sample = (target_opts.sample and target_opts.sample > 1) and target_opts.sample or nil,
       },
     }
