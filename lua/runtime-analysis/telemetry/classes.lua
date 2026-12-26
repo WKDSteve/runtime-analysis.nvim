@@ -189,6 +189,9 @@ function M.handler(host, factory)
   return function(value)
     if type(value) == "function" then
       host.made(factory.key)
+      if counted[value] then
+        return value -- another factory's function, handed on: it has its layer
+      end
       local key = ("%s.%s()"):format(factory.module_key, factory.name)
       host.meta(key, object_name, "static", module)
       return counter(key, value)

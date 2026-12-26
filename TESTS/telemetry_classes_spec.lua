@@ -37,6 +37,9 @@ return function(H)
     "  return function() return 2 end",
     "end",
     "function M.nothing() end",
+    "function M.fn_again()",
+    "  return M.fn()",
+    "end",
     "function M.again()",
     "  return M.new()",
     "end",
@@ -109,13 +112,14 @@ return function(H)
   ok(queue.new == plain_new, "unwrap puts the factory back")
   -- the order `lazy.setup()` uses: registered before the instance runs, then started, then looked at again
   local u = telemetry.new({ namespace = "clslate", dir = vim.fn.tempname(), flush_interval_ms = 0 })
-  local late = { factories = { ["clsfix.handle"] = { "new", "again" } } }
+  local late = { factories = { ["clsfix.handle"] = { "new", "again", "fn", "fn_again" } } }
   u.wrap_loaded("clsfix", late)
   u.start()
   u.wrap_loaded("clsfix", late)
   u.start()
   handle.new().call()
   handle.again().call() -- a factory built on a factory: the object passes both
+  handle.fn_again()() -- and so does a returned function
   local keys = {}
   for _, e in ipairs(u.report().entries) do
     keys[#keys + 1] = e.key .. " " .. e.calls
@@ -123,7 +127,7 @@ return function(H)
   table.sort(keys)
   eq(
     table.concat(keys, ", "),
-    "handle.again 1, handle.new 2, handle:Fix.Handle.call 2",
+    "handle.again 1, handle.fn 1, handle.fn() 1, handle.fn_again 1, handle.new 2, handle:Fix.Handle.call 2",
     "one layer only"
   )
   u.stop()
