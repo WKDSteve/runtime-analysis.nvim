@@ -74,6 +74,7 @@ flowchart LR
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_startup_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_ui_float_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_config_validate_lua
+  nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_telemetry_registry_lua
   nlua_runtime_analysis_telemetry_registry_lua --> nlua_runtime_analysis_telemetry_fingerprint_lua
   nlua_runtime_analysis_telemetry_renderers --> nlua_runtime_analysis_telemetry_report_lua
   nlua_runtime_analysis_telemetry_renderers --> nlua_runtime_analysis_telemetry_report_file_lua
@@ -97,7 +98,7 @@ flowchart LR
 | `bindings` |  |  |  |
 | `runtime-analysis.config` | Configuration entry point — re-exports the defaults in [`DEFAULTS.lua`](../../lua/runtime-analysis/config/DEFAULTS.lua). |  | [src](../../lua/runtime-analysis/config/init.lua) |
 | `runtime-analysis.startup` | Main-loop stall detection, on one clock with a timeline of what ran. | 14 | [src](../../lua/runtime-analysis/startup/init.lua) |
-| `runtime-analysis.telemetry` | Opt-in call counting and usage statistics for any Lua/Neovim plugin that points an instance at its own modules. | 46 | [README](../../lua/runtime-analysis/telemetry/README.md) · [src](../../lua/runtime-analysis/telemetry/init.lua) |
+| `runtime-analysis.telemetry` | Opt-in call counting and usage statistics for any Lua/Neovim plugin that points an instance at its own modules. | 47 | [README](../../lua/runtime-analysis/telemetry/README.md) · [src](../../lua/runtime-analysis/telemetry/init.lua) |
 | &nbsp;&nbsp;`renderers` |  |  |  |
 | `ui` |  |  |  |
 

@@ -72,7 +72,7 @@ function M.of(targets, scopes, rules)
   end
 
   local modules = { loaded = 0, wrapped = 0, unwrapped = 0 }
-  local functions = { loaded = 0, wrapped = 0, unwrapped = 0 }
+  local functions = { loaded = 0, wrapped = 0, unwrapped = 0, elsewhere = 0 }
   local missing_modules, missing_functions = {}, {}
   local seen = {} ---@type table<table, true>
 
@@ -99,12 +99,15 @@ function M.of(targets, scopes, rules)
       elseif type(value) == "table" and not seen[value] then
         seen[value] = true
         local module_ok = rules.module_in_scope(name, opts)
-        local own, count, hit = wrapped[value] or {}, 0, 0
+        local own, count, hit, elsewhere = wrapped[value] or {}, 0, 0, 0
         for field, fn in pairs(value) do
           if type(field) == "string" and type(fn) == "function" then
             count = count + 1
             if own[field] then
               hit = hit + 1
+            elseif opts.skip and opts.skip(value, field) then
+              -- left to another namespace on purpose, so that no call is counted twice
+              elsewhere = elsewhere + 1
             else
               local reason = not module_ok and "module-filtered"
                 or (not rules.in_scope(field, fn, opts) and "filtered" or "loaded-later")
@@ -116,8 +119,9 @@ function M.of(targets, scopes, rules)
           modules.loaded = modules.loaded + 1
           functions.loaded = functions.loaded + count
           functions.wrapped = functions.wrapped + hit
-          functions.unwrapped = functions.unwrapped + (count - hit)
-          if hit > 0 then
+          functions.unwrapped = functions.unwrapped + (count - hit - elsewhere)
+          functions.elsewhere = functions.elsewhere + elsewhere
+          if hit + elsewhere > 0 then
             modules.wrapped = modules.wrapped + 1
           else
             modules.unwrapped = modules.unwrapped + 1
@@ -176,6 +180,9 @@ function M.lines(namespace, gaps, names)
       f.unwrapped
     ),
   }
+  if (f.elsewhere or 0) > 0 then
+    out[1] = out[1] .. (", %d measured by another namespace"):format(f.elsewhere)
+  end
   if not names then
     return out
   end

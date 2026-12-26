@@ -576,6 +576,9 @@ function M.merge(base, delta, max_values)
       base.functions[key] = dst
     end
     dst.calls = (dst.calls or 0) + (src.calls or 0)
+    if src.inner then
+      dst.inner = (dst.inner or 0) + src.inner
+    end
     if src.errors then
       dst.errors = (dst.errors or 0) + src.errors
     end

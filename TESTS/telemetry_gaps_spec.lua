@@ -29,7 +29,11 @@ return function(H)
   local g = t.gaps()
   ok(g.scoped, "a wrap_loaded prefix gives something to count against")
   H.same(g.modules, { loaded = 5, wrapped = 2, unwrapped = 3 }, "modules loaded, measured, not")
-  H.same(g.functions, { loaded = 5, wrapped = 2, unwrapped = 3 }, "functions loaded, measured, not")
+  H.same(
+    g.functions,
+    { loaded = 5, wrapped = 2, unwrapped = 3, elsewhere = 0 },
+    "functions loaded, measured, not"
+  )
   local reasons = {}
   for _, e in ipairs(g.unwrapped_functions) do
     reasons[e.name] = e.reason

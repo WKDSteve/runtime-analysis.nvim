@@ -32,6 +32,23 @@ end
 
 --- container table -> field name -> site
 ---@type table<table, table<string, table>>
+--- Above 0 while telemetry does its own work (a flush, an export): it calls the same libraries it measures, and
+--- those calls are not the reader's.
+M.quiet_depth = 0
+
+---Run `fn` without counting what it calls.
+---@param fn function
+---@return any ...
+function M.quietly(fn, ...)
+  M.quiet_depth = M.quiet_depth + 1
+  local res = pack(pcall(fn, ...))
+  M.quiet_depth = M.quiet_depth - 1
+  if not res[1] then
+    error(res[2], 0)
+  end
+  return unpack_(res, 2, res.n)
+end
+
 local sites = setmetatable({}, { __mode = "k" })
 
 -- ---------------------------------------------------------------------------
@@ -45,6 +62,7 @@ local sites = setmetatable({}, { __mode = "k" })
 local function refresh(site)
   local args, time, errors, outermost, callers = false, false, false, false, false
   local sample_rate, sample_blocked = nil, false
+  local inner_root = nil
   local subs = site.subs
   for i = 1, #subs do
     local s = subs[i]
@@ -53,6 +71,7 @@ local function refresh(site)
     errors = errors or s.errors
     outermost = outermost or s.outermost_only
     callers = callers or s.callers
+    inner_root = inner_root or s.inner
 
     -- sampling is the MINIMUM (most eager) rate any
     -- subscriber that actually wants expensive work asks for -- so the
@@ -76,6 +95,7 @@ local function refresh(site)
   site.needs_errors = errors
   site.needs_depth = outermost
   site.needs_callers = callers
+  site.inner_root = inner_root
   site.sample_rate = (not sample_blocked) and sample_rate or nil
 end
 
@@ -86,7 +106,10 @@ end
 ---@param err_fp string|nil
 ---@param caller_key string|nil `"short_src:currentline"` of the immediate caller, or nil when nobody wants it or `debug.getinfo` returned nothing (a C caller, e.g. `vim.schedule`'s own dispatch)
 ---@internal
-local function dispatch(site, fp, dur, errored, err_fp, caller_key)
+local function dispatch(site, fp, dur, errored, err_fp, caller_key, inner)
+  if M.quiet_depth > 0 then
+    return
+  end
   local subs = site.subs
   for i = 1, #subs do
     local s = subs[i]
@@ -96,7 +119,8 @@ local function dispatch(site, fp, dur, errored, err_fp, caller_key)
       s.time and dur or nil,
       errored,
       s.errors and err_fp or nil,
-      s.callers and caller_key or nil
+      s.callers and caller_key or nil,
+      s.inner and inner or nil
     )
   end
 end
@@ -122,6 +146,7 @@ local function make_wrapper(site)
         or site.needs_errors
         or site.needs_depth
         or site.needs_callers
+        or site.inner_root
       )
     then
       dispatch(site, nil, nil, false)
@@ -142,6 +167,13 @@ local function make_wrapper(site)
         dispatch(site, nil, nil, false)
         return original(...)
       end
+    end
+
+    -- called from inside the library itself (a tail call has no caller to ask and counts as from outside)
+    local inner
+    if site.inner_root then
+      local info = debug.getinfo(2, "S")
+      inner = info ~= nil and info.source:find(site.inner_root, 1, true) ~= nil
     end
 
     local fp
@@ -190,7 +222,7 @@ local function make_wrapper(site)
         -- error actually happened, so the success-path cost this module's
         -- whole premise rests on is untouched either way.
         local err_fp = (not res[1] and site.needs_errors) and fingerprint.value(res[2]) or nil
-        dispatch(site, fp, dur, site.needs_errors and not res[1], err_fp, caller_key)
+        dispatch(site, fp, dur, site.needs_errors and not res[1], err_fp, caller_key, inner)
       end
 
       if not res[1] then
@@ -199,7 +231,7 @@ local function make_wrapper(site)
       return unpack_(res, 2, res.n)
     end
 
-    dispatch(site, fp, nil, false, nil, caller_key)
+    dispatch(site, fp, nil, false, nil, caller_key, inner)
     return original(...)
   end
 end
@@ -322,6 +354,7 @@ function M.attach(container, field, key, inst, wants)
       s.key, s.args, s.time = key, wants.args, wants.time
       s.errors, s.outermost_only = wants.errors, wants.outermost_only
       s.callers = wants.callers
+      s.inner = wants.inner
       s.sample = wants.sample
       refresh(site)
       return true
@@ -336,6 +369,7 @@ function M.attach(container, field, key, inst, wants)
     errors = wants.errors or false,
     outermost_only = wants.outermost_only or false,
     callers = wants.callers or false,
+    inner = wants.inner,
     sample = wants.sample,
   }
   refresh(site)

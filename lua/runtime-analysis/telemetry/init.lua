@@ -518,7 +518,8 @@ function M.new(opts)
   ---bucket `args`/`error_fp` already use — a caller site is a fingerprint
   ---like any other, just derived from `debug.getinfo` instead of the call's
   ---own arguments.
-  function inst._record(key, fp, dur, errored, err_fp, caller_key)
+  ---@param inner boolean|nil The caller is part of the measured library (`WrapOpts.inner_source`).
+  function inst._record(key, fp, dur, errored, err_fp, caller_key, inner)
     local fns = pending.functions
     local s = fns[key]
     if not s then
@@ -526,6 +527,9 @@ function M.new(opts)
       fns[key] = s
     end
     s.calls = s.calls + 1
+    if inner then
+      s.inner = (s.inner or 0) + 1
+    end
 
     local day = pending.days[today]
     if not day then
@@ -643,6 +647,7 @@ function M.new(opts)
         errors = target_opts.errors or false,
         outermost_only = target_opts.outermost_only or false,
         callers = target_opts.call_tree or false,
+        inner = target_opts.inner_source,
         sample = (target_opts.sample and target_opts.sample > 1) and target_opts.sample or nil,
       },
     }
@@ -679,7 +684,10 @@ function M.new(opts)
     local n = 0
     for name, value in pairs(container) do
       if type(name) == "string" and type(value) == "function" then
-        if in_scope(name, value, wrap_opts) then
+        if
+          in_scope(name, value, wrap_opts)
+          and not (wrap_opts.skip and wrap_opts.skip(container, name))
+        then
           add_target(container, name, join_key(prefix, name), wrap_opts)
           n = n + 1
         end
@@ -996,8 +1004,15 @@ function M.new(opts)
   ---
   ---Re-reads first, so two Neovim instances sharing a namespace add up rather
   ---than overwrite each other.
+  ---@type fun(): boolean
+  local flush_now
+
   ---@return boolean ok
   function inst.flush()
+    return registry.quietly(flush_now)
+  end
+
+  function flush_now()
     today = store.today()
 
     if not cfg.persist then
@@ -1714,6 +1729,8 @@ local function startup_of(namespace, modules, startup_report)
   return out
 end
 
+local export_now
+
 ---Render every namespace's aggregate to its own Markdown file under
 ---`target_dir` — live this process, live a different one, or no live
 ---instance at all. `markdown_all()`'s own combined document only ever sees
@@ -1740,6 +1757,13 @@ end
 ---@return string[] json_written  # the `<ns>.json` beside each Markdown file (empty with `json = false`)
 ---@return string|nil manifest  # the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
 function M.export_all(target_dir, opts)
+  -- the export's own calls into the libraries it measures are not the reader's
+  return registry.quietly(export_now, target_dir, opts)
+end
+
+---@param target_dir string
+---@param opts table|nil
+function export_now(target_dir, opts)
   opts = opts or {}
   local cache_opts = { dir = opts.dir or paths.dir() }
   local only = opts.only and #opts.only > 0 and opts.only or nil

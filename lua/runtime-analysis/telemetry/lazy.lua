@@ -80,7 +80,7 @@ local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
 local KNOWN_EXTRA_OPTS =
   { "namespace", "mains", "deep", "profile_args", "timing", "errors", "persist", "dir", "wrap_at" }
-local KNOWN_LIB_NVIM_OPTS = { "profile_args", "timing", "persist", "dir" }
+local KNOWN_LIB_NVIM_OPTS = { "profile_args", "timing", "persist", "dir", "deep", "inner" }
 
 ---Unknown-key validation for `opts` and everything nested inside it that has
 ---its own fixed field set -- `opts.plugins` and `opts.extra` are keyed/
@@ -255,6 +255,19 @@ end
 ---numbers" collision `telemetry.new()` warns about. One instance, N
 ---`wrap_loaded()` calls, is the only correct shape here.
 ---@internal
+---What a followed target is wrapped with: the default module filter, plus what the target itself asks for.
+---@param settings table
+---@return RA.Telemetry.WrapLoadedOpts
+local function deep_wrap_opts(settings)
+  local telemetry = require("runtime-analysis.telemetry")
+  return vim.tbl_extend(
+    "force",
+    { module_filter = telemetry.default_module_filter },
+    settings.wrap_opts or {}
+  )
+end
+
+---@internal
 ---@param target RA.Telemetry.ExtraTarget
 ---@return boolean wrapped  # false when nothing of this target is loaded yet
 local function wrap_extra(target)
@@ -277,7 +290,7 @@ local function wrap_extra(target)
     -- has a façade worth wrapping on its own, a config prefix does not --
     -- `require("bindings")` is not where a config's functions live.
     if target.deep ~= false then
-      inst.wrap_loaded(main, { module_filter = telemetry.default_module_filter })
+      inst.wrap_loaded(main, deep_wrap_opts(target))
     else
       inst.wrap(package.loaded[main] or package.loaded[main .. ".init"])
     end
@@ -315,7 +328,7 @@ function M.rescan()
     end
     local before = #inst.wrapped_keys()
     for _, main in ipairs(mains) do
-      inst.wrap_loaded(main, { module_filter = telemetry.default_module_filter })
+      inst.wrap_loaded(main, deep_wrap_opts(settings))
     end
     -- Only for something new: `start` attaches every target again and restarts the flush timer,
     -- so a look that finds nothing must not push the next flush back.
@@ -337,18 +350,56 @@ function M.rescan()
 end
 
 ---@internal
+---lib.nvim's own modules, beside the aggregate: what consumers `require` directly, the pattern modules among them.
+---Its own namespace, and without what the aggregate already measures, so that no call is counted twice. Calls from
+---one lib module into another are counted as calls; with `inner` they are also counted per function as `inner`.
+---@param lib_opts table
+---@param aggregate string Namespace of the aggregate instance.
+local function wrap_lib_modules(lib_opts, aggregate)
+  local telemetry = require("runtime-analysis.telemetry")
+  local registry = require("runtime-analysis.telemetry.registry")
+  local control_ok, control = pcall(require, "lib.strategies.control")
+  if not control_ok then
+    return
+  end
+  local root = debug.getinfo(control.keys, "S").source:match("^(@.*[/\\]lua[/\\]lib[/\\])")
+  wrap_extra({
+    namespace = "lib.nvim.modules",
+    mains = { "lib" },
+    persist = lib_opts.persist,
+    dir = lib_opts.dir,
+    timing = lib_opts.timing,
+    profile_args = lib_opts.profile_args,
+    wrap_opts = {
+      module_filter = function(name)
+        -- the loading strategies are the machinery of the aggregate itself
+        return telemetry.default_module_filter(name) and not name:find("^lib%.strategies")
+      end,
+      skip = function(container, field)
+        return vim.tbl_contains(registry.info(container, field).namespaces, aggregate)
+      end,
+      -- asking for the caller costs about 1 µs per call (counting alone: some 30 ns), so only on request
+      inner_source = lib_opts.inner and root or nil,
+    },
+  })
+end
+
+---@internal
 ---@param lib_opts table
 local function wrap_lib_nvim(lib_opts)
   local ok, telemetry_wrap = pcall(require, "lib.strategies.telemetry_wrap")
   if not ok then
     return
   end
-  telemetry_wrap.setup({
+  local aggregate = telemetry_wrap.setup({
     profile_args = lib_opts.profile_args,
     timing = lib_opts.timing,
     persist = lib_opts.persist,
     dir = lib_opts.dir,
   })
+  if lib_opts.deep then
+    wrap_lib_modules(lib_opts, aggregate and aggregate.namespace or "lib.nvim")
+  end
 end
 
 ---Schedule every `extra` target according to its own `wrap_at`.

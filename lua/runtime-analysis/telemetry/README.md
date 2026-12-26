@@ -551,6 +551,24 @@ reachable; methods of objects a function returns are not wrapped.
 `manifest.json` (both only for a namespace with a running instance), and `data.since`, key to the first day it was
 measured (absent in data written before; a key with older day records starts at the oldest of them).
 
+### lib.nvim, the modules behind the aggregate
+
+`lib_nvim = {}` measures what is called through `require("lib")`. A consumer that requires `lib.lua.patterns.throttle`
+directly is not in there. `lib_nvim = { deep = true }` adds a second namespace, **lib.nvim.modules**: every loaded
+`lib.*` module (the loading strategies excepted), followed by the same rescan as other deep targets.
+
+- **No double counting.** A function the aggregate already measures is left to it (`gaps` reports it as "measured by
+  another namespace"), so the two namespaces add up.
+- **Inner calls.** Calls from one lib module into another are counted like any call: the question is whether a
+  function is used. With `inner = true` they are also counted per function as `inner` (the caller is lib itself; a tail
+  call has no caller to ask and counts as from outside), so `calls - inner` is what consumers called. That needs the
+  caller of every call, about 1 µs instead of some 30 ns, which is why it is off by default.
+- **Cost** at startup: about 5 ms to wrap some 400 functions beside the aggregate (measured on the author's machine).
+- **Keys** are the module path without `lib.` (`lua.patterns.throttle.new`), not the facade name the aggregate uses.
+- A module that is a function has no field to wrap (`not-a-table` in the gaps).
+
+Off by default.
+
 ### Timing by day and outliers
 
 With `timing` on, every function keeps, beside its lifetime `n`/`total_ms`/`min_ms`/`max_ms`:

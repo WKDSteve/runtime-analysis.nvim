@@ -33,6 +33,8 @@
 ---@field only? string[]                       # wrap only these field names
 ---@field except? string[]                     # wrap everything but these
 ---@field filter? fun(name: string, fn: function): boolean
+---@field skip? fun(container: table, field: string): boolean # leave a function to another namespace (not counted as "not measured")
+---@field inner_source? string                 # source prefix ("@.../lua/lib/"): calls from there are also counted as `inner`
 ---@field profile_args? boolean                # fingerprint arguments for these functions
 ---@field time? boolean                        # measure duration for these functions
 ---@field errors? boolean                      # count raised errors for these functions
@@ -137,7 +139,7 @@
 ---@field scoped boolean                                      # false without a `wrap_loaded()` prefix: "loaded" is then unknown
 ---@field wrapped integer                                     # targets of the instance
 ---@field modules? { loaded: integer, wrapped: integer, unwrapped: integer }
----@field functions? { loaded: integer, wrapped: integer, unwrapped: integer }
+---@field functions? { loaded: integer, wrapped: integer, unwrapped: integer, elsewhere: integer } # elsewhere: left to another namespace (`skip`)
 ---@field unwrapped_modules? { name: string, reason: string }[]    # at most `gaps.MAX_NAMES`
 ---@field unwrapped_functions? { name: string, reason: string }[]  # at most `gaps.MAX_NAMES`
 ---@field limits string[]                                     # what no count can show, see `gaps.LIMITS`
@@ -389,7 +391,7 @@
 
 ---@class RA.Telemetry.LazyOpts
 ---@field plugins? table<string, RA.Telemetry.LazyPluginOpts>       # keyed by repo, e.g. "WKDSteve/markdown.nvim"
----@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string }|false
+---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
 ---@field export? { exclude?: string[], dir?: string|fun(): string|nil }  # where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
 ---@field retention_days? integer                                  # days of per-day timing kept on disk by every instance (default 30); longer than the measurement period
