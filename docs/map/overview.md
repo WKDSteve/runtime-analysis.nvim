@@ -75,6 +75,8 @@ flowchart LR
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_setup_all_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_startup_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_ui_float_lua
+  nlua_runtime_analysis_telemetry_drop_lua --> nlua_runtime_analysis_telemetry_paths_lua
+  nlua_runtime_analysis_telemetry_drop_lua --> nlua_runtime_analysis_telemetry_store_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_config_validate_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_telemetry_drop_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_telemetry_loadhook_lua
@@ -108,18 +110,22 @@ flowchart LR
 
 ## Drift
 
-0 errors · 0 warnings · 4 info
+0 errors · 0 warnings · 8 info
 
 No errors or warnings.
 
 
 <details>
-<summary>4 informational findings</summary>
+<summary>8 informational findings</summary>
 
 
 | Check | Message |
 |---|---|
 | `missing-readme` | lua/runtime-analysis has no README.md |
+| `undocumented-param` | drop_branches: parameters declared 1, with an @param line 0 |
+| `undocumented-param` | keep_richer: parameters declared 2, with an @param line 0 |
+| `undocumented-param` | export_into: parameters declared 1, with an @param line 0 |
+| `undocumented-param` | mask_bucket: parameters declared 1, with an @param line 0 |
 | `undocumented-param` | searcher: parameters declared 1, with an @param line 0 |
 | `unreferenced-module` | runtime-analysis.bench is required by no other file in the tree |
 | `unreferenced-module` | runtime-analysis.statusline is required by no other file in the tree |
