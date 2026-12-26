@@ -581,6 +581,45 @@ Not covered: modules loaded before `setup()` ran (those are wrapped as before), 
 functions, modules first required in a fast event (the next rescan takes them), and a loader that somebody puts in
 front of the searcher afterwards (`vim.loader.enable()` after `setup()`). Off by default.
 
+Meant for a measurement over a few days, not for permanent use: with a whole configuration (headless start, one
+Windows desktop under high load, 5 runs each, alternating) wrapping took a median of 68 ms with `at_load` against
+37 ms without (with `lib_nvim.deep` in both), about 30 ms more; 60 ms of it were spent in the hook itself, for some
+380 modules. In return the hook wrapped more (about 750 instead of 560 to 660 functions of lib.nvim's modules).
+
+### Methods of objects (`factories`)
+
+A class table is usually local to its module, so the only way to it is an object. Name the factory functions per
+module, and what they return is measured **per class, never per instance**:
+
+```lua
+lazy.setup({
+  lib_nvim = {
+    deep = true,
+    factories = {
+      ["lib.lua.memo.lru"] = { "new" },
+      ["lib.nvim.patterns.throttle"] = { "new" },
+    },
+  },
+})
+-- or per plugin: wrap_opts = { factories = { ["my.plugin.queue"] = { "new" } } }
+```
+
+- An object whose metatable has an `__index` table: the methods there are wrapped once, `lua.memo.lru:Lru.get`.
+- A table of fresh closures: counted under one key per class (calls only, no time),
+  `nvim.patterns.throttle:Lib.Patterns.Throttle.Handle.call`. A returned function is `<module>.<factory>()`.
+- Names are docmap.nvim's, so `<module>#<class>` of the export is the id in its map: a prototype is `---@class Name`
+  above its table, else the variable; an object is the factory's `---@return Name`, else the factory as declared
+  (`M.new`). docmap's `-- docmap: class|table` comment is not read. docmap lists an object only when the returned table's functions are
+  written out in it or added to a local table; one that returns named locals (throttle) is measured here but has no
+  entry in its map.
+- The export adds, per function, `class`, `module` (full `require` name) and `role` (`constructor`, `method`, `static`); a constructor also has
+  `instances`, the number of objects it built.
+- An object with a locked metatable (`__metatable`) is left alone, and no key is added to any object. Objects built
+  before the wrapping, and factories nobody named, are not measured.
+- Cost, measured once on one Windows desktop: a method call some 100 ns instead of next to nothing; building an
+  instance about 0.2 µs more for a prototype class and 3 µs more for a handle of three closures. Nothing at all
+  without `factories`.
+
 ### Timing by day and outliers
 
 With `timing` on, every function keeps, beside its lifetime `n`/`total_ms`/`min_ms`/`max_ms`:

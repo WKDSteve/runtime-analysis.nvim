@@ -34,6 +34,7 @@
 ---@field except? string[]                     # wrap everything but these
 ---@field filter? fun(name: string, fn: function): boolean
 ---@field skip? fun(container: table, field: string): boolean # leave a function to another namespace (not counted as "not measured")
+---@field factories? table<string, string[]>     # module name -> functions whose results are measured per class
 ---@field yields_to? string                    # a namespace that wins: where it wraps the same function, this instance does not count
 ---@field inner_source? string                 # source prefix ("@.../lua/lib/"): calls from there are also counted as `inner`
 ---@field profile_args? boolean                # fingerprint arguments for these functions
@@ -392,7 +393,7 @@
 
 ---@class RA.Telemetry.LazyOpts
 ---@field plugins? table<string, RA.Telemetry.LazyPluginOpts>       # keyed by repo, e.g. "WKDSteve/markdown.nvim"
----@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
+---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean, factories?: table<string, string[]> }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
 ---@field export? { exclude?: string[], dir?: string|fun(): string|nil }  # where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
 ---@field at_load? boolean                                         # wrap the modules of deep targets the moment they are loaded (a searcher in `package.loaders`), default false

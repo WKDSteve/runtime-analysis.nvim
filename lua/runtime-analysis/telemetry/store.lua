@@ -74,6 +74,7 @@ function M.empty()
     reminded = {},
     modules = {},
     since = {},
+    classes = {},
     info = {},
   }
 end
@@ -121,6 +122,7 @@ local function normalize(raw)
   -- empty one mean the same thing to every reader.
   raw.modules = type(raw.modules) == "table" and raw.modules or {}
   raw.since = type(raw.since) == "table" and raw.since or {}
+  raw.classes = type(raw.classes) == "table" and raw.classes or {}
   raw.info = type(raw.info) == "table" and raw.info or {}
   return raw
 end
@@ -579,6 +581,9 @@ function M.merge(base, delta, max_values)
     if src.inner then
       dst.inner = (dst.inner or 0) + src.inner
     end
+    if src.instances then
+      dst.instances = (dst.instances or 0) + src.instances
+    end
     if src.errors then
       dst.errors = (dst.errors or 0) + src.errors
     end
@@ -641,6 +646,10 @@ function M.merge(base, delta, max_values)
   -- path. Stable across sessions by construction (derived from
   -- `package.loaded`), so last-write-wins is equivalent to first-write-wins
   -- here -- there is no meaningful "older" value to preserve.
+  base.classes = base.classes or {}
+  for key, meta in pairs(delta.classes or {}) do
+    base.classes[key] = meta
+  end
   base.modules = base.modules or {}
   for key, module_id in pairs(delta.modules or {}) do
     base.modules[key] = module_id

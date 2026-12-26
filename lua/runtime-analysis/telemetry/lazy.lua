@@ -80,7 +80,8 @@ local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
 local KNOWN_EXTRA_OPTS =
   { "namespace", "mains", "deep", "profile_args", "timing", "errors", "persist", "dir", "wrap_at" }
-local KNOWN_LIB_NVIM_OPTS = { "profile_args", "timing", "persist", "dir", "deep", "inner" }
+local KNOWN_LIB_NVIM_OPTS =
+  { "profile_args", "timing", "persist", "dir", "deep", "inner", "factories" }
 
 ---Unknown-key validation for `opts` and everything nested inside it that has
 ---its own fixed field set -- `opts.plugins` and `opts.extra` are keyed/
@@ -434,6 +435,7 @@ local function wrap_lib_modules(lib_opts, aggregate, at_load)
       end,
       -- at load a module can be wrapped before the aggregate gets to the same function: the aggregate wins
       yields_to = aggregate,
+      factories = lib_opts.factories,
       -- asking for the caller costs about 1 µs per call (counting alone: some 30 ns), so only on request
       inner_source = lib_opts.inner and root or nil,
     },

@@ -53,9 +53,10 @@ end
 ---@type table<table, table<string, table>>
 local sites = setmetatable({}, { __mode = "k" })
 
---- wrapper -> its site
+--- wrapper -> its site. Weak on both sides: the site holds its wrapper, so weak keys alone would never free an entry
+--- (LuaJIT has no ephemerons), and the wrapper keeps its site alive anyway.
 ---@type table<function, table>
-local by_wrapper = setmetatable({}, { __mode = "k" })
+local by_wrapper = setmetatable({}, { __mode = "kv" })
 
 ---True when every subscriber of `site` gives way to `namespace` (`wants.yields_to`).
 ---@param site table
@@ -450,6 +451,14 @@ function M.detach(container, field, inst)
   if next(by_field) == nil then
     sites[container] = nil
   end
+end
+
+---The function behind `fn` when `fn` is one of the wrappers, else `fn`.
+---@param fn function
+---@return function
+function M.original_of(fn)
+  local site = by_wrapper[fn]
+  return site and site.original or fn
 end
 
 ---True while `container[field]` is an installed wrapper.

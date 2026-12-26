@@ -364,6 +364,7 @@ local function empty_delta()
     days = {},
     reminded = {},
     modules = {},
+    classes = {},
   }
 end
 
@@ -465,6 +466,12 @@ function M.new(opts)
   --- Dispatchers handed out for modules that are a function (`wrap_module`).
   ---@type table<function, true>
   local dispatchers = setmetatable({}, { __mode = "k" })
+  --- Factory fields replaced by `wrap_factories`, to put back on unwrap.
+  ---@type { module: table, name: string, before: function, proxy: function }[]
+  local factories = {}
+  local proxies = setmetatable({}, { __mode = "k" }) ---@type table<function, true>
+  ---@type table<string, { class: string, role: string, module: string }>
+  local class_meta = {}
   local running = false
   local attached = false
   local timer = nil
@@ -789,6 +796,85 @@ function M.new(opts)
     return get, set
   end
 
+  ---Put a second layer on the factory functions `wrap_opts.factories` names for this module, so that what they
+  ---return is measured per class (`telemetry/classes.lua`). `originals` are the functions as they were before
+  ---`wrap()`: the source that names the class.
+  ---@param module table
+  ---@param module_id string
+  ---@param key_prefix string|nil
+  ---@param wrap_opts RA.Telemetry.WrapLoadedOpts
+  ---@param originals table<string, function>
+  local function wrap_factories(module, module_id, key_prefix, wrap_opts, originals)
+    local names = wrap_opts.factories and wrap_opts.factories[module_id]
+    if not names then
+      return
+    end
+    local host = {
+      method = function(proto, name, key)
+        add_target(proto, name, key, wrap_opts)
+      end,
+      count = function(key)
+        if running and registry.quiet_depth == 0 then
+          inst._record(key)
+        end
+      end,
+      made = function(key)
+        if running then
+          local s = pending.functions[key] or { calls = 0 }
+          pending.functions[key] = s
+          s.instances = (s.instances or 0) + 1
+        end
+      end,
+      meta = function(key, class, role, module_name)
+        class_meta[key] = { class = class, role = role, module = module_name }
+        pending.classes = pending.classes or {}
+        pending.classes[key] = class_meta[key]
+      end,
+    }
+    for _, name in ipairs(names) do
+      local before = rawget(module, name)
+      if type(before) == "function" and not proxies[before] and originals[name] then
+        local handle = require("runtime-analysis.telemetry.classes").handler(host, {
+          key = join_key(key_prefix, name),
+          name = name,
+          module_id = module_id,
+          module_key = key_prefix or module_id,
+          fn = originals[name],
+        })
+        local function pass(...)
+          if running then
+            local ok, value = pcall(handle, (...))
+            if ok then
+              return value, select(2, ...)
+            end
+          end
+          return ...
+        end
+        local function proxy(...)
+          return pass(before(...))
+        end
+        proxies[proxy] = true
+        rawset(module, name, proxy)
+        factories[#factories + 1] = { module = module, name = name, before = before, proxy = proxy }
+      end
+    end
+  end
+
+  ---@param module table
+  ---@param module_id string
+  ---@param wrap_opts RA.Telemetry.WrapLoadedOpts
+  ---@return table<string, function>
+  local function factory_originals(module, module_id, wrap_opts)
+    local out = {}
+    for _, name in ipairs(wrap_opts.factories and wrap_opts.factories[module_id] or {}) do
+      local fn = rawget(module, name)
+      if type(fn) == "function" then
+        out[name] = registry.original_of(fn)
+      end
+    end
+    return out
+  end
+
   ---Register every already-loaded module under `prefix` — `prefix` itself and
   ---anything beginning `prefix.`.
   ---
@@ -856,7 +942,9 @@ function M.new(opts)
       -- construction, so every key wrap_loaded() produces is resolvable.
       -- Copied per module rather than mutating the caller's `wrap_opts`.
       local scoped_opts = vim.tbl_extend("force", wrap_opts, { module_id = name })
+      local originals = factory_originals(package.loaded[name], name, wrap_opts)
       local added = inst.wrap(package.loaded[name], key_prefix, scoped_opts)
+      wrap_factories(package.loaded[name], name, key_prefix, scoped_opts, originals)
       if added > 0 then
         mods = mods + 1
         n = n + added
@@ -889,13 +977,28 @@ function M.new(opts)
       dispatchers[dispatcher] = true
       return dispatcher
     end
+    local originals = factory_originals(value, name, wrap_opts)
     inst.wrap(value, key_prefix, scoped_opts)
+    wrap_factories(value, name, key_prefix, scoped_opts, originals)
     return nil
   end
 
   ---Detach everything and forget the registered targets.
   function inst.unwrap()
+    for _, f in ipairs(factories) do
+      if rawget(f.module, f.name) == f.proxy then
+        rawset(f.module, f.name, f.before)
+      end
+    end
     detach_all()
+    -- after a `stop()` the wrapper under a proxy has no site any more: put the function itself back, not the husk
+    for _, f in ipairs(factories) do
+      if rawget(f.module, f.name) == f.before and not registry.is_wrapped(f.module, f.name) then
+        rawset(f.module, f.name, registry.original_of(f.before))
+      end
+    end
+    factories = {}
+    proxies = setmetatable({}, { __mode = "k" })
     targets = {}
     scopes = {}
   end
@@ -1237,6 +1340,8 @@ function M.new(opts)
     -- Same reasoning as the module-id map: `Options.info` is a property of
     -- this instance, not of the counts `reset()` clears.
     pending.info = cfg.info
+    -- class and role are structural too
+    pending.classes = vim.deepcopy(class_meta)
     if cfg.persist then
       store.clear(namespace, cache_opts)
     end
@@ -1827,6 +1932,13 @@ function export_now(target_dir, opts)
         local wrapped, live_modules
         wrapped, live_modules, gaps = wrapped_of(namespace, cache_opts.dir)
         local modules = vim.tbl_extend("force", {}, data.modules or {}, live_modules)
+        -- per function, only additions: `class` and `role` of the ones a factory led to
+        for key, meta in pairs(data.classes or {}) do
+          local stats = data.functions[key]
+          if stats then
+            stats.class, stats.role, stats.module = meta.class, meta.role, meta.module
+          end
+        end
         local encoded = require("lib.lua.json").encode({
           schema = EXPORT_SCHEMA,
           namespace = namespace,
