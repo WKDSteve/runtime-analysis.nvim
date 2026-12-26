@@ -17,7 +17,7 @@ require("runtime-analysis").setup({
 
 ## Top-level keys
 
-Five, and that is the whole list.
+Six, and that is the whole list.
 
 | Key | Default | What it decides |
 | --- | --- | --- |
@@ -40,9 +40,10 @@ options, which is where it matters most, since those tables are deeper.
 Without it a typo'd option vanishes into whatever the default already was,
 with nothing anywhere saying the key was never read — which is the failure
 this exists for, not tidiness.
-[`config/validate.lua`](../lua/runtime-analysis/config/validate.lua) is the
-implementation; the threshold below which a guess is withheld rather than
-misleading is stated there.
+The check of `setup()`'s own keys comes from `lib.lua.config`; the one for
+`telemetry.new()`, the adapter options and the startup options is
+[`config/validate.lua`](../lua/runtime-analysis/config/validate.lua), which
+states the threshold below which a guess is withheld rather than misleading.
 
 ## An invalid `split` value falls back, it does not break every send
 
@@ -57,13 +58,15 @@ happened.
 
 ## `telemetry` — the auto-instrumentation table
 
-The one key with structure of its own. Three sub-keys, all optional:
+The one key with structure of its own. Five sub-keys, all optional:
 
 | Sub-key | Shape | For |
 | --- | --- | --- |
 | `plugins` | `table<repo, opts>`, keyed by repo (`"WKDSteve/markdown.nvim"`) | plugins a plugin manager resolves. Only the lazy.nvim adapter is shipped |
 | `extra` | a list of targets | anything a plugin manager does *not* resolve — chiefly your own config |
 | `lib_nvim` | `{ profile_args?, timing?, persist?, dir? }` or `false` | lib.nvim's own aggregate, which wraps through `lib.strategies.telemetry_wrap` rather than `wrap_loaded()` |
+| `retention_days` | number | how many days of per-day timing every instance keeps (default 30) |
+| `export` | `{ dir?, exclude? }` | default target folder and left-out namespaces of `:RATelemetry export-all` |
 
 ### Instrumenting your own config (`extra`)
 
@@ -109,7 +112,8 @@ empty namespace. `wrap_at` overrides it per target:
 
 Per-target options: `mains` (required), `namespace` (required), `deep`
 (default **true** here, unlike a plugin's façade-first default),
-`profile_args`, `timing`, `persist`, `dir`, `wrap_at`.
+`profile_args`, `timing`, `errors` (on unless `false`), `persist`, `dir`,
+`wrap_at`.
 
 **The same blind spot every wrap has:** a module first required *after* the
 wrap ran (a keymap handler pulled in on first press) stays unwrapped until
