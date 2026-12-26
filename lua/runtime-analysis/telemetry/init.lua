@@ -459,6 +459,9 @@ function M.new(opts)
   --- Targets registered via wrap()/wrap_fn(), whether or not currently attached.
   ---@type table[]
   local targets = {}
+  --- The prefixes `wrap_loaded()` was asked for, with its options: what "loaded but not measured" is counted against.
+  ---@type table<string, RA.Telemetry.WrapLoadedOpts>
+  local scopes = {}
   local running = false
   local attached = false
   local timer = nil
@@ -604,6 +607,14 @@ function M.new(opts)
     attached = true
   end
 
+  ---Note the day each key is first measured (the store keeps the earliest).
+  local function note_since()
+    pending.since = pending.since or {}
+    for _, tgt in ipairs(targets) do
+      pending.since[tgt.key] = pending.since[tgt.key] or today
+    end
+  end
+
   local function detach_all()
     for _, tgt in ipairs(targets) do
       registry.detach(tgt.container, tgt.field, inst)
@@ -644,6 +655,8 @@ function M.new(opts)
     end
     if running then
       local tgt = targets[#targets]
+      pending.since = pending.since or {}
+      pending.since[key] = pending.since[key] or today
       registry.attach(tgt.container, tgt.field, tgt.key, inst, tgt.wants)
     end
   end
@@ -797,6 +810,7 @@ function M.new(opts)
       return 0, 0
     end
     wrap_opts = wrap_opts or {}
+    scopes[prefix] = wrap_opts
 
     local dot = prefix .. "."
     local names = {}
@@ -844,6 +858,17 @@ function M.new(opts)
   function inst.unwrap()
     detach_all()
     targets = {}
+    scopes = {}
+  end
+
+  ---What this instance measures of what is loaded, and what it does not (see `telemetry/gaps.lua`). "Not measured"
+  ---and "never called" are different statements: only the second is about the code.
+  ---@return RA.Telemetry.Gaps
+  function inst.gaps()
+    return require("runtime-analysis.telemetry.gaps").of(targets, scopes, {
+      module_in_scope = module_in_scope,
+      in_scope = in_scope,
+    })
   end
 
   ---@return string[]
@@ -923,6 +948,7 @@ function M.new(opts)
     -- Unconditional: `attach` is idempotent per (container, field, instance)
     -- and re-attaching is how updated `wants` reach an already-installed site.
     attach_all()
+    note_since()
 
     running = true
     start_timer()
@@ -1157,6 +1183,9 @@ function M.new(opts)
       if tgt.module_id then
         pending.modules[tgt.key] = tgt.module_id
       end
+    end
+    if running then
+      note_since()
     end
     -- Same reasoning as the module-id map: `Options.info` is a property of
     -- this instance, not of the counts `reset()` clears.
@@ -1600,7 +1629,7 @@ end
 ---the collection start, sessions, function count, day range and code state; namespaces left out stand there with the
 ---reason, their data does not.
 ---@param host string
----@param exported { namespace: string, data: RA.Telemetry.Data }[]
+---@param exported { namespace: string, data: RA.Telemetry.Data, gaps?: RA.Telemetry.Gaps }[]
 ---@param skipped { namespace: string, reason: string }[]
 ---@return table
 local function build_manifest(host, exported, skipped)
@@ -1615,6 +1644,8 @@ local function build_manifest(host, exported, skipped)
       oldest_day = oldest,
       newest_day = newest,
       info = e.data.info,
+      -- absent without a running instance: unknown, not zero
+      coverage = e.gaps and { modules = e.gaps.modules, functions = e.gaps.functions } or nil,
     }
   end
   return {
@@ -1637,8 +1668,9 @@ local EXPORT_SCHEMA = "runtime-telemetry-export/1"
 ---@param dir string
 ---@return string[]|nil keys
 ---@return table<string, string> modules  # key -> module path the running instances resolved
+---@return RA.Telemetry.Gaps|nil gaps  # what they do not measure
 local function wrapped_of(namespace, dir)
-  local keys, modules
+  local keys, modules, gaps
   for _, inst in ipairs(instances) do
     if inst.namespace == namespace and inst.is_running() and inst._cache_opts.dir == dir then
       keys, modules = keys or {}, modules or {}
@@ -1648,6 +1680,7 @@ local function wrapped_of(namespace, dir)
       for key, path in pairs(inst.resolved_modules()) do
         modules[key] = path
       end
+      gaps = require("runtime-analysis.telemetry.gaps").merge(gaps, inst.gaps())
     end
   end
   if not keys then
@@ -1655,7 +1688,7 @@ local function wrapped_of(namespace, dir)
   end
   local out = vim.tbl_keys(keys)
   table.sort(out)
-  return out, modules
+  return out, modules, gaps
 end
 
 ---Startup cost of the module roots this namespace's keys resolve to, or nil when startup attribution did not run in
@@ -1731,10 +1764,12 @@ function M.export_all(target_dir, opts)
     local data = wanted and store.load_readonly(namespace, cache_opts) or nil
     if data then
       local base = target_dir .. "/" .. store.sanitize(namespace)
+      local gaps
       local report = synth_report(namespace, data, cache_opts, opts.report_opts)
       local ok = report_file.write(base .. ".md", report_mod.markdown(report))
       if ok and opts.json ~= false then
-        local wrapped, live_modules = wrapped_of(namespace, cache_opts.dir)
+        local wrapped, live_modules
+        wrapped, live_modules, gaps = wrapped_of(namespace, cache_opts.dir)
         local modules = vim.tbl_extend("force", {}, data.modules or {}, live_modules)
         local encoded = require("lib.lua.json").encode({
           schema = EXPORT_SCHEMA,
@@ -1742,6 +1777,7 @@ function M.export_all(target_dir, opts)
           exported_at = os.time(),
           host = host,
           wrapped = wrapped,
+          gaps = gaps,
           startup = startup_of(namespace, modules, startup_report),
           data = data,
         })
@@ -1752,7 +1788,7 @@ function M.export_all(target_dir, opts)
       end
       if ok then
         written[#written + 1] = base .. ".md"
-        exported[#exported + 1] = { namespace = namespace, data = data }
+        exported[#exported + 1] = { namespace = namespace, data = data, gaps = gaps }
       else
         failed[#failed + 1] = namespace
       end

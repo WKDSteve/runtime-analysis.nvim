@@ -194,6 +194,7 @@ Module: [`lua/runtime-analysis/loaded.lua`](../lua/runtime-analysis/loaded.lua).
 | `:RATelemetry enable [ns]` | clear a persisted disable, resume now |
 | `:RATelemetry disabled` | list namespaces currently disabled |
 | `:RATelemetry coverage` | which wrapped functions were never called |
+| `:RATelemetry gaps [namespace]` | what is loaded and not measured; with a namespace also the names |
 | `:RATelemetry export [path]` | JSON, or Markdown if `path` ends `.md` |
 | `:RATelemetry rescan` | wrap now what `deep` plugins and `extra` targets required since their last look, without a reset; runs by itself after VimEnter and in idle moments (at most every 30 s) |
 | `:RATelemetry export-all [<dir>] [--only=<ns>,…]` | one Markdown report and the raw aggregate as JSON (`<ns>.md`, `<ns>.json`, with schema, host, time, the wrapped keys of running instances and the startup cost, when known) per namespace, plus one `manifest.json` (host, export time, `retention_days`, code state, per namespace collection start, sessions, function count, day range, `info`, and the left-out namespaces with the reason) found on disk into `<dir>` — not limited to this session's live instances, which are flushed first. Without `<dir>` it uses `telemetry.export.dir` (a path or a function; an existing folder is never overwritten, the next free `<dir>_2` is used). `telemetry.export.exclude` leaves namespaces out; `--only=` exports just the named ones, excluded ones included |

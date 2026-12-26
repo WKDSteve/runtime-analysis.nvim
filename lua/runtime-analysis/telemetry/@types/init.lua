@@ -130,7 +130,17 @@
 ---@field days table<string, table<string, integer>>          # "YYYY-MM-DD" -> key -> calls
 ---@field reminded table<string, boolean>                     # threshold name -> already notified
 ---@field modules table<string, string>                       # wrapped key -> real Lua module path, only for keys this module can resolve (see WrapOpts.module_id / wrap_loaded); a key with no entry is unmatched, not zero-calls
+---@field since? table<string, string>                      # wrapped key -> first day ("YYYY-MM-DD") it was measured; absent in older stores
 ---@field info table<string, string>                          # free-form metadata from Options.info — last-write-wins on merge, not accumulated, since a newer session's branch/version supersedes an older one rather than adding to it
+
+---@class RA.Telemetry.Gaps
+---@field scoped boolean                                      # false without a `wrap_loaded()` prefix: "loaded" is then unknown
+---@field wrapped integer                                     # targets of the instance
+---@field modules? { loaded: integer, wrapped: integer, unwrapped: integer }
+---@field functions? { loaded: integer, wrapped: integer, unwrapped: integer }
+---@field unwrapped_modules? { name: string, reason: string }[]    # at most `gaps.MAX_NAMES`
+---@field unwrapped_functions? { name: string, reason: string }[]  # at most `gaps.MAX_NAMES`
+---@field limits string[]                                     # what no count can show, see `gaps.LIMITS`
 
 ---@class RA.Telemetry.ReportEntry
 ---@field key string

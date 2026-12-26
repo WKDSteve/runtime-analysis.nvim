@@ -73,6 +73,7 @@ function M.empty()
     days = {},
     reminded = {},
     modules = {},
+    since = {},
     info = {},
   }
 end
@@ -119,6 +120,7 @@ local function normalize(raw)
   -- additive, so this does not warrant a version bump — a missing map and an
   -- empty one mean the same thing to every reader.
   raw.modules = type(raw.modules) == "table" and raw.modules or {}
+  raw.since = type(raw.since) == "table" and raw.since or {}
   raw.info = type(raw.info) == "table" and raw.info or {}
   return raw
 end
@@ -604,6 +606,24 @@ function M.merge(base, delta, max_values)
     for key, n in pairs(keys) do
       dst_day[key] = (dst_day[key] or 0) + n
     end
+  end
+
+  -- The earliest day a key was known to be measured. A store written before this field has counts but no `since`:
+  -- the oldest day record of the key is then the better answer than "today".
+  for key, day in pairs(delta.since or {}) do
+    base.since = base.since or {}
+    local first = base.since[key]
+    if not first then
+      first = day
+      for d, keys in pairs(base.days or {}) do
+        if d < first and keys[key] then
+          first = d
+        end
+      end
+    elseif day < first then
+      first = day
+    end
+    base.since[key] = first
   end
 
   base.sessions = (base.sessions or 0) + (delta.sessions or 0)

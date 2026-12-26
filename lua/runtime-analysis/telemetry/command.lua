@@ -228,6 +228,7 @@ local SUBCOMMANDS = {
   "enable",
   "disabled",
   "coverage",
+  "gaps",
   "export",
   "export-all",
   "open",
@@ -315,6 +316,7 @@ local NAMESPACE_SUBCOMMANDS = {
   stop = live_namespaces,
   flush = live_namespaces,
   reset = live_namespaces,
+  gaps = live_namespaces,
   -- Configured + loaded, which is not the same set as "live".
   setup = candidate_namespaces,
   full = candidate_namespaces,
@@ -1203,12 +1205,37 @@ local function cmd_coverage(call)
       #cov.called,
       #cov.uncalled
     )
+    local missing = inst.gaps().functions
+    if missing and missing.unwrapped > 0 then
+      lines[#lines + 1] = ("  %d loaded function(s) are not measured at all (:RATelemetry gaps %s)"):format(
+        missing.unwrapped,
+        inst.namespace
+      )
+    end
     for _, key in ipairs(cov.uncalled) do
       lines[#lines + 1] = "  · " .. key
     end
     lines[#lines + 1] = ""
   end
   show(#lines > 0 and lines or { "no telemetry instances." }, "runtime-analysis.telemetry coverage")
+end
+
+---`:RATelemetry gaps [namespace]` — what is loaded and not measured, per running instance.
+---@param call RuntimeAnalysis.TelemetryCall
+local function cmd_gaps(call)
+  local mod = call.mod
+  local gaps = require("runtime-analysis.telemetry.gaps")
+  local lines = {}
+  for _, inst in ipairs(mod.instances()) do
+    if not call.rest or inst.namespace == call.rest then
+      vim.list_extend(lines, gaps.lines(inst.namespace, inst.gaps(), call.rest ~= nil))
+      lines[#lines + 1] = ""
+    end
+  end
+  if #lines == 0 then
+    lines = { "no telemetry instances" .. (call.rest and (" named " .. call.rest) or "") .. "." }
+  end
+  show(lines, "runtime-analysis.telemetry gaps")
 end
 
 ---Everything after the subcommand, for the handlers whose argument is a path: a path may hold spaces.
@@ -1565,6 +1592,7 @@ local HANDLERS = {
   disabled = cmd_disabled,
   status = cmd_status,
   coverage = cmd_coverage,
+  gaps = cmd_gaps,
   export = cmd_export,
   ["export-all"] = cmd_export_all,
   open = cmd_open,
@@ -1588,7 +1616,7 @@ function M.setup()
     handler({ mod = telemetry(), first = first, rest = args.fargs[2], fargs = args.fargs })
   end, {
     nargs = "*",
-    desc = "runtime-analysis.telemetry: report|status|start|stop|flush|reset|disable|enable|disabled|coverage|export|export-all|open|compare|startup|flamegraph|cost|snapshot|snapshots|snapshot-compare|setup|full|rescan [namespace] [days]",
+    desc = "runtime-analysis.telemetry: report|status|start|stop|flush|reset|disable|enable|disabled|coverage|gaps|export|export-all|open|compare|startup|flamegraph|cost|snapshot|snapshots|snapshot-compare|setup|full|rescan [namespace] [days]",
     complete = function(arg_lead, cmd_line)
       local before = cmd_line:sub(1, #cmd_line - #arg_lead)
       local sub = before:match("^%S+%s+(%S+)%s+%S*$")

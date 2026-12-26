@@ -533,6 +533,24 @@ telemetry.flush_all()
 telemetry.stop_all()         -- also `:RATelemetry stop` (bare)
 ```
 
+### What is NOT measured
+
+A number only speaks about the code that was wrapped. `t.gaps()` and `:RATelemetry gaps [namespace]` say how much of
+what is loaded that is, so "not measured" is never read as "never called".
+
+Counted, for an instance that used `wrap_loaded()` (every module of `package.loaded` under its prefixes): modules and
+functions loaded, measured and not, with the reason per name: `module-filtered`, `filtered`, `loaded-later` (loaded or
+added after the last look; `:RATelemetry rescan`), `not-a-table` (a module that is a function has no field to wrap).
+An instance that wraps one by one (`wrap()`) reports only what it measures: how much is loaded is unknown, not zero.
+
+Not countable, true for every measured function (`limits`): a copy of the function taken into a `local` before it was
+wrapped is called past the wrapper; calls before the first wrap are missing; functions local to their module are not
+reachable; methods of objects a function returns are not wrapped.
+
+`export-all` carries this as well, in added fields only: `gaps` in `<ns>.json` and `coverage` per namespace in
+`manifest.json` (both only for a namespace with a running instance), and `data.since`, key to the first day it was
+measured (absent in data written before; a key with older day records starts at the oldest of them).
+
 ### Timing by day and outliers
 
 With `timing` on, every function keeps, beside its lifetime `n`/`total_ms`/`min_ms`/`max_ms`:
@@ -750,6 +768,7 @@ require("runtime-analysis.telemetry.command").setup()
 :RATelemetry flush [ns]      " write what is collected so far, WITHOUT stopping -- every instance, or just one
 :RATelemetry reset [ns]      " back up (prompted once, only if anything would be lost), then drop -- every instance, or just one
 :RATelemetry coverage
+:RATelemetry gaps [ns]       " what is loaded and not measured, see "What is NOT measured"
 :RATelemetry export [path]   " JSON; Markdown if .md; PDF if .pdf (needs pdfport.nvim)
 :RATelemetry rescan          " wrap what followed targets required since their last look, no reset
 :RATelemetry export-all <dir> [--only=a,b]  " <ns>.md + <ns>.json per namespace found ON DISK into <dir>

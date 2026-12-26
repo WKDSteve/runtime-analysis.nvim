@@ -642,6 +642,7 @@ the rest of this plugin. Command surface: >
   :RATelemetry enable [ns]     clear a persisted disable, resume now
   :RATelemetry disabled        list namespaces currently disabled
   :RATelemetry coverage        which wrapped functions were never called
+  :RATelemetry gaps [ns]       what is loaded and not measured
   :RATelemetry export [path]   JSON; Markdown if .md; PDF if .pdf (needs
                                pdfport.nvim, optional dependency)
   :RATelemetry rescan          wrap what followed plugins and `extra`
