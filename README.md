@@ -36,6 +36,11 @@ bodies or values; and it covers the recorded sends, not all traffic — see
 
 ## Around it
 
+> **[telemetry.desktop](https://github.com/WKDSteve/telemetry.desktop) / [telemetry.web](https://github.com/WKDSteve/telemetry.web)** —
+> show what this plugin measured: several machines and exports side by side,
+> from `:RATelemetry export-all <folder>`. The telemetry is written to files on
+> your machine; nothing is sent anywhere.
+>
 > **[docmap.nvim](https://github.com/WKDSteve/docmap.nvim)** —
 > it knows what exists and is documented; this plugin knows what actually
 > happens when the code runs. The same project, from the two sides that can
