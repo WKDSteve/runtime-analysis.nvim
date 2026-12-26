@@ -121,6 +121,7 @@ end
 ---@field count fun(key: string)                              # one call of a closure
 ---@field made fun(key: string)                               # one instance, on the factory's key
 ---@field meta fun(key: string, class: string, role: string, module: string)
+---@field counted table<function, true> # counting layers already made, shared by all factories of one instance
 
 ---A handler for what one factory returns.
 ---@param host RA.Telemetry.Classes.Host
@@ -139,7 +140,8 @@ function M.handler(host, factory)
   local object_name = returned or declared or factory.name
   local seen = setmetatable({}, { __mode = "k" }) ---@type table<table, true>
   local prototypes = 0
-  local counted = setmetatable({}, { __mode = "k" }) ---@type table<function, true>
+  -- shared: a factory built on a factory (`new_with_counter` calls `new`) hands the same object through twice
+  local counted = host.counted
 
   host.meta(factory.key, object_name, "constructor", module)
 

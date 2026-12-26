@@ -469,6 +469,7 @@ function M.new(opts)
   --- Factory fields replaced by `wrap_factories`, to put back on unwrap.
   ---@type { module: table, name: string, before: function, proxy: function }[]
   local factories = {}
+  local counting_layers = setmetatable({}, { __mode = "k" }) ---@type table<function, true>
   ---@type table<string, { class: string, role: string, module: string }>
   local class_meta = {}
   local running = false
@@ -809,6 +810,7 @@ function M.new(opts)
       return
     end
     local host = {
+      counted = counting_layers,
       method = function(proto, name, key)
         add_target(proto, name, key, wrap_opts)
       end,

@@ -619,6 +619,8 @@ lazy.setup({
 - After `unwrap()` the factory is the original again, but objects built meanwhile keep the counting layer around their
   closures (it counts nothing any more). The same layer is what a caller sees who compares such a function by
   identity (`off(handle.cb)`): it is not the function the object was built with.
+- A factory that builds new closures around another factory's object (lib.nvim's `debounce.new_with_counter` around
+  `debounce.new`) counts one call twice under one key. Name only the inner one.
 - Cost, measured once on one Windows desktop: a method call some 100 ns instead of next to nothing; building an
   instance about 0.2 µs more for a prototype class and 3 µs more for a handle of three closures. Nothing at all
   without `factories`.
