@@ -469,7 +469,6 @@ function M.new(opts)
   --- Factory fields replaced by `wrap_factories`, to put back on unwrap.
   ---@type { module: table, name: string, before: function, proxy: function }[]
   local factories = {}
-  local proxies = setmetatable({}, { __mode = "k" }) ---@type table<function, true>
   ---@type table<string, { class: string, role: string, module: string }>
   local class_meta = {}
   local running = false
@@ -833,7 +832,12 @@ function M.new(opts)
     }
     for _, name in ipairs(names) do
       local before = rawget(module, name)
-      if type(before) == "function" and not proxies[before] and originals[name] then
+      -- once per field: after `start()` the field can be a wrapper AROUND the proxy, which looks like a new function
+      local done = false
+      for _, f in ipairs(factories) do
+        done = done or (f.module == module and f.name == name)
+      end
+      if type(before) == "function" and not done and originals[name] then
         local handle = require("runtime-analysis.telemetry.classes").handler(host, {
           key = join_key(key_prefix, name),
           name = name,
@@ -856,7 +860,6 @@ function M.new(opts)
         local function proxy(...)
           return pass(before(...))
         end
-        proxies[proxy] = true
         rawset(module, name, proxy)
         factories[#factories + 1] = { module = module, name = name, before = before, proxy = proxy }
       end
@@ -1001,7 +1004,6 @@ function M.new(opts)
       end
     end
     factories = {}
-    proxies = setmetatable({}, { __mode = "k" })
     targets = {}
     scopes = {}
   end

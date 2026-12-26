@@ -104,6 +104,23 @@ return function(H)
   t.stop()
   t.unwrap()
   ok(queue.new == plain_new, "unwrap puts the factory back")
+  -- the order `lazy.setup()` uses: registered before the instance runs, then started, then looked at again
+  local u = telemetry.new({ namespace = "clslate", dir = vim.fn.tempname(), flush_interval_ms = 0 })
+  local late = { factories = { ["clsfix.handle"] = { "new" } } }
+  u.wrap_loaded("clsfix", late)
+  u.start()
+  u.wrap_loaded("clsfix", late)
+  u.start()
+  handle.new().call()
+  local keys = {}
+  for _, e in ipairs(u.report().entries) do
+    keys[#keys + 1] = e.key .. " " .. e.calls
+  end
+  table.sort(keys)
+  eq(table.concat(keys, ", "), "handle.new 1, handle:Fix.Handle.call 1", "one layer only")
+  u.stop()
+  u.unwrap()
+
   package.loaded["clsfix.queue"], package.loaded["clsfix.handle"] = nil, nil
   vim.opt.rtp:remove(dir)
 end
