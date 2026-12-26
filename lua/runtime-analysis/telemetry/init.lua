@@ -354,6 +354,37 @@ local function accumulate(bucket, fp, max_values)
   return bucket
 end
 
+---A flush holds the lock of the store for a few milliseconds; a held one is waited for this long. A session that
+---ends waits a little longer and then puts its counts beside the file (`store.park`).
+local FLUSH_WAIT_MS = 50
+local FINAL_WAIT_MS = 100
+
+---The end of the session: every instance of the same store that has something is written under one lock. The first
+---`VimLeavePre` of any of them does it all; the others find nothing left.
+---@param me RA.Telemetry.Instance
+local function flush_at_exit(me)
+  if not me._unsaved() then
+    return
+  end
+  local all = { me }
+  for _, inst in ipairs(instances) do
+    if inst ~= me and inst._cache_opts.dir == me._cache_opts.dir and inst._unsaved() then
+      all[#all + 1] = inst
+    end
+  end
+  local function flush_all(how)
+    for _, inst in ipairs(all) do
+      pcall(inst.flush, how)
+    end
+  end
+  if not store.locked(me._cache_opts, FINAL_WAIT_MS, function()
+    flush_all(true)
+  end) then
+    -- waited once for the whole batch; waiting again for each of them would add up
+    flush_all("park")
+  end
+end
+
 ---@internal
 ---@return RA.Telemetry.Data
 local function empty_delta()
@@ -481,7 +512,8 @@ function M.new(opts)
   if cfg.persist then
     local load_err
     base, load_err = store.load(namespace, cache_opts)
-    if load_err then
+    -- A file that only could not be read just now is left alone by the flush, which reads it again.
+    if load_err and not load_err:find("^read failed") then
       -- ERR-11: `store.load` already backed the original bytes up to
       -- `<path>.corrupt`, so nothing is destroyed by reading it -- but the
       -- very first flush from this instance overwrites the live file with
@@ -1146,15 +1178,21 @@ function M.new(opts)
   ---
   ---Re-reads first, so two Neovim instances sharing a namespace add up rather
   ---than overwrite each other.
-  ---@type fun(): boolean
+  ---@type fun(final?: boolean|"park"): boolean
   local flush_now
 
-  ---@return boolean ok
-  function inst.flush()
-    return registry.quietly(flush_now)
+  ---@return boolean  # something was counted since the last flush
+  function inst._unsaved()
+    return not vim.deep_equal(pending, empty_delta())
   end
 
-  function flush_now()
+  ---@param final? boolean|"park"  # the session ends: there is no later flush; "park": do not wait for the lock
+  ---@return boolean ok
+  function inst.flush(final)
+    return registry.quietly(flush_now, final)
+  end
+
+  function flush_now(final)
     today = store.today()
 
     if not cfg.persist then
@@ -1165,29 +1203,54 @@ function M.new(opts)
       return true
     end
 
-    local disk_data, load_err = store.load(namespace, cache_opts)
-    if load_err then
-      -- ERR-11: same reasoning as the constructor's own `base` load above
-      -- -- the corrupt file is already backed up, but this flush is about
-      -- to overwrite it with just `pending` (this session's counts since
-      -- the last flush) merged into an empty aggregate, silently resetting
-      -- every earlier count with nothing said about it otherwise.
-      notify.warn(
-        ("telemetry data for %q could not be read; this flush starts from an empty aggregate, and the original file was kept as a backup (%s)"):format(
-          namespace,
-          load_err
-        )
-      )
-    end
-    store.merge(disk_data, pending, cfg.max_arg_values)
-    store.prune(disk_data, cfg.retention_days)
+    -- Read, add and write under the lock: without it, two sessions flushing at once each dropped the other's counts.
+    -- At the end of the session there is no later flush, so what cannot be added now is put beside the file.
+    local ok = false
+    local held = store.locked(
+      cache_opts,
+      final == "park" and 0 or final and FINAL_WAIT_MS or FLUSH_WAIT_MS,
+      function()
+        local disk_data, load_err = store.load(namespace, cache_opts)
+        if load_err and load_err:find("^read failed") then
+          -- the file is there and was not read: writing now would replace all it holds with this session
+          return
+        end
+        if load_err then
+          -- ERR-11: same reasoning as the constructor's own `base` load above
+          -- -- the corrupt file is already backed up, but this flush is about
+          -- to overwrite it with just `pending` (this session's counts since
+          -- the last flush) merged into an empty aggregate, silently resetting
+          -- every earlier count with nothing said about it otherwise.
+          notify.warn(
+            ("telemetry data for %q could not be read; this flush starts from an empty aggregate, and the original file was kept as a backup (%s)"):format(
+              namespace,
+              load_err
+            )
+          )
+        end
+        local parked = store.parked(namespace, cache_opts)
+        for _, waiting in ipairs(parked) do
+          store.merge(disk_data, waiting.delta, cfg.max_arg_values)
+        end
+        store.merge(disk_data, pending, cfg.max_arg_values)
+        store.prune(disk_data, cfg.retention_days)
 
-    inst._check_reminder(disk_data)
+        inst._check_reminder(disk_data)
 
-    local ok = store.save(namespace, disk_data, cache_opts)
-    if ok then
-      base = disk_data
-      pending = empty_delta()
+        ok = store.save(namespace, disk_data, cache_opts)
+        if ok then
+          base = disk_data
+          pending = empty_delta()
+          for _, waiting in ipairs(parked) do
+            vim.uv.fs_unlink(waiting.path)
+          end
+        end
+      end
+    )
+    if final and not (held and ok) and next(pending.functions) then
+      if store.park(namespace, pending, cache_opts) then
+        pending = empty_delta()
+      end
     end
     inst._write_report_file()
     return ok
@@ -1369,7 +1432,7 @@ function M.new(opts)
     -- Flush is settled; restoring the wrappers is not worth doing at shutdown,
     -- so `stop()` is deliberately not called here — the process is ending and
     -- an unrestored wrapper cannot outlive it.
-    pcall(inst.flush)
+    pcall(flush_at_exit, inst)
   end, { group = group, desc = "runtime-analysis.telemetry: persist counters on exit" })
 
   autocmd.create("VimEnter", function()

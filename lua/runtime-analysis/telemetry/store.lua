@@ -144,7 +144,8 @@ end
 function M.load(namespace, opts)
   local ok, raw, err = pcall(disk.load, M.cache_key(namespace), disk_opts(opts))
   if not ok then
-    return M.empty(), nil
+    -- not "nothing recorded": whoever saves after this must know the file was not read
+    return M.empty(), "read failed: " .. tostring(raw)
   end
   return normalize(raw), err
 end
@@ -204,12 +205,114 @@ function M.save(namespace, data, opts)
   return ok and saved == true
 end
 
+-- ---------------------------------------------------------------------------
+-- Several Neovims, one store
+-- ---------------------------------------------------------------------------
+
+---@type table<string, boolean>  # lock paths this process holds right now
+local holding = {}
+
+---The path the lock of a store is made for (`.flush.lock` beside the namespaces).
+---@param opts? Lib.Cache.Opts
+---@return string
+function M.lock_base(opts)
+  return ((opts and opts.dir) or paths.dir()) .. "/telemetry/flush"
+end
+
+---Run `fn` while no other session writes to this store: a flush reads a file, adds to it and writes it whole, so two
+---at once would each drop what the other added. One lock for the whole store, not one per namespace: a session with
+---forty namespaces takes it once when it ends.
+---@param opts Lib.Cache.Opts|nil
+---@param wait_ms integer  # how long to wait for a holder; a flush holds it for milliseconds
+---@param fn fun(): any
+---@return boolean held  # false: somebody else has it, `fn` did not run
+---@return any result
+function M.locked(opts, wait_ms, fn)
+  local base = M.lock_base(opts)
+  if holding[base] then
+    return true, fn()
+  end
+  local res = require("lib.nvim.fs.with_lock")(base, function()
+    holding[base] = true
+    local ok, result = pcall(fn)
+    holding[base] = nil
+    if not ok then
+      error(result, 0)
+    end
+    return { result }
+  end, { wait_ms = wait_ms })
+  if res == nil then
+    return false, nil
+  end
+  return true, res[1]
+end
+
+---Counts that could not be added to the file now are put beside it, for the next flush that can. The name does not end
+---in ".json", so it is no namespace of its own.
+---@param namespace string
+---@param delta RA.Telemetry.Data
+---@param opts? Lib.Cache.Opts
+---@return boolean ok
+function M.park(namespace, delta, opts)
+  local path = ("%s.delta.%d.%.0f"):format(
+    M.data_path(namespace, opts),
+    vim.uv.os_getpid(),
+    vim.uv.hrtime()
+  )
+  local ok, written = pcall(function()
+    return require("lib.nvim.fs.write.atomic")(path, vim.json.encode(delta))
+  end)
+  return ok and written == true
+end
+
+---The counts waiting beside the file of `namespace`. Call with the lock held, and delete a path only once its counts
+---are saved.
+---@param namespace string
+---@param opts? Lib.Cache.Opts
+---@return { path: string, delta: RA.Telemetry.Data }[]
+function M.parked(namespace, opts)
+  local path = M.data_path(namespace, opts)
+  local dir, name = vim.fs.dirname(path), vim.fs.basename(path)
+  local out = {}
+  local handle = vim.uv.fs_scandir(dir)
+  while handle do
+    local entry = vim.uv.fs_scandir_next(handle)
+    if not entry then
+      break
+    end
+    local suffix = entry:sub(1, #name) == name and entry:sub(#name + 1)
+    if suffix and suffix:match("^%.delta%.%d+%.%d+$") then
+      local file = io.open(dir .. "/" .. entry, "rb")
+      if file then
+        local text = file:read("*a")
+        file:close()
+        local ok, raw = pcall(vim.json.decode, text)
+        if ok then
+          out[#out + 1] = { path = dir .. "/" .. entry, delta = normalize(raw) }
+        end
+      end
+    end
+  end
+  return out
+end
+
 ---@param namespace string
 ---@param opts? Lib.Cache.Opts
 ---@return boolean ok
 function M.clear(namespace, opts)
-  local ok, cleared = pcall(disk.clear, M.cache_key(namespace), disk_opts(opts))
-  return ok and cleared ~= false
+  local function clear()
+    for _, waiting in ipairs(M.parked(namespace, opts)) do
+      vim.uv.fs_unlink(waiting.path)
+    end
+    local ok, cleared = pcall(disk.clear, M.cache_key(namespace), disk_opts(opts))
+    return ok and cleared ~= false
+  end
+  -- asked for by the user: it happens even if the lock cannot be had
+  local held, result = M.locked(opts, 2000, clear)
+  if not held then
+    return clear()
+  end
+  return result
 end
 
 ---Every namespace with a persisted aggregate — live right now or not, this

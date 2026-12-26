@@ -271,7 +271,7 @@
 ---@field coverage fun(): { called: string[], uncalled: string[] }
 ---@field resolved_modules fun(): table<string, string>
 ---@field reset fun(): nil
----@field flush fun(): boolean
+---@field flush fun(final?: boolean|"park"): boolean
 ---@field data_path fun(): string                     # the file this instance's counters are written to, for telling a reader where their data went
 ---@field wrapped_keys fun(): string[]
 --- The two fields `M.setup()` stores on the instance itself rather than in a
