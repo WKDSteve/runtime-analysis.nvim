@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**4 modules** · 3 namespaces · 46 helper files
+**4 modules** · 3 namespaces · 47 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -46,6 +46,7 @@ flowchart LR
   nlua_runtime_analysis_telemetry_fingerprint_lua["runtime-analysis.telemetry.fingerprint"]
   nlua_runtime_analysis_telemetry_gaps_lua["runtime-analysis.telemetry.gaps"]
   nlua_runtime_analysis_telemetry_lazy_lua["runtime-analysis.telemetry.lazy"]
+  nlua_runtime_analysis_telemetry_loadhook_lua["runtime-analysis.telemetry.loadhook"]
   nlua_runtime_analysis_telemetry_paths_lua["runtime-analysis.telemetry.paths"]
   nlua_runtime_analysis_telemetry_registry_lua["runtime-analysis.telemetry.registry"]
   nlua_runtime_analysis_telemetry_renderers["renderers"]
@@ -74,6 +75,7 @@ flowchart LR
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_telemetry_startup_lua
   nlua_runtime_analysis_telemetry_command_lua --> nlua_runtime_analysis_ui_float_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_config_validate_lua
+  nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_telemetry_loadhook_lua
   nlua_runtime_analysis_telemetry_lazy_lua --> nlua_runtime_analysis_telemetry_registry_lua
   nlua_runtime_analysis_telemetry_registry_lua --> nlua_runtime_analysis_telemetry_fingerprint_lua
   nlua_runtime_analysis_telemetry_renderers --> nlua_runtime_analysis_telemetry_report_lua
@@ -104,18 +106,19 @@ flowchart LR
 
 ## Drift
 
-0 errors · 0 warnings · 3 info
+0 errors · 0 warnings · 4 info
 
 No errors or warnings.
 
 
 <details>
-<summary>3 informational findings</summary>
+<summary>4 informational findings</summary>
 
 
 | Check | Message |
 |---|---|
 | `missing-readme` | lua/runtime-analysis has no README.md |
+| `undocumented-param` | searcher: parameters declared 1, with an @param line 0 |
 | `unreferenced-module` | runtime-analysis.bench is required by no other file in the tree |
 | `unreferenced-module` | runtime-analysis.statusline is required by no other file in the tree |
 

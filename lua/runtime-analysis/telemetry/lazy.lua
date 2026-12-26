@@ -74,7 +74,7 @@ local config_validate = require("runtime-analysis.config.validate")
 -- The exact fields each of `RA.Telemetry.LazyOpts`, `LazyPluginOpts` and
 -- `ExtraTarget` accepts -- see `validate_opts` below, called once at the top
 -- of `M.setup()`.
-local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export", "retention_days" }
+local KNOWN_LAZY_OPTS = { "plugins", "lib_nvim", "extra", "export", "retention_days", "at_load" }
 local KNOWN_EXPORT_OPTS = { "dir", "exclude" }
 local KNOWN_PLUGIN_OPTS =
   { "namespace", "deep", "profile_args", "timing", "errors", "persist", "dir" }
@@ -155,6 +155,59 @@ local followed_extra = {}
 local configured
 
 ---@internal
+---What a followed target is wrapped with: the default module filter, plus what the target itself asks for.
+---@param settings table
+---@return RA.Telemetry.WrapLoadedOpts
+local function deep_wrap_opts(settings)
+  local telemetry = require("runtime-analysis.telemetry")
+  return vim.tbl_extend(
+    "force",
+    { module_filter = telemetry.default_module_filter },
+    settings.wrap_opts or {}
+  )
+end
+
+---Namespaces whose instance the load hook may already have made.
+---@type table<string, true>
+local hooked = {}
+
+---@internal
+---Wrap the modules under `prefix` the moment they are loaded (`opts.at_load`). The instance is made with the first
+---module; one that was stopped on purpose stays stopped.
+---@param namespace string
+---@param prefix string
+---@param settings table
+---@param dir string|nil
+local function hook_target(namespace, prefix, settings, dir)
+  hooked[namespace] = true
+  require("runtime-analysis.telemetry.loadhook").watch(prefix, function(name, value)
+    local telemetry = require("runtime-analysis.telemetry")
+    local inst = telemetry.get(namespace)
+    if inst and not inst.is_running() then
+      return nil
+    end
+    if not inst then
+      inst = telemetry.new({
+        namespace = namespace,
+        persist = settings.persist,
+        dir = settings.dir,
+        info = telemetry.code_info(dir),
+      })
+      if
+        not inst.start({
+          profile_args = settings.profile_args or nil,
+          time = settings.timing or nil,
+          errors = settings.errors ~= false or nil,
+        })
+      then
+        return nil -- switched off for this namespace
+      end
+    end
+    return inst.wrap_module(prefix, name, value, deep_wrap_opts(settings))
+  end)
+end
+
+---@internal
 ---@param namespace string
 ---@param main string
 ---@param settings table
@@ -162,6 +215,19 @@ local configured
 ---@return RA.Telemetry.Instance|nil
 local function auto_wrap(namespace, main, settings, dir)
   local telemetry = require("runtime-analysis.telemetry")
+  local made = hooked[namespace] and telemetry.get(namespace)
+  if made then
+    -- the load hook got there first: one instance, and what it has not seen yet
+    if made.is_running() then
+      made.wrap_loaded(main, deep_wrap_opts(settings))
+      made.start({
+        profile_args = settings.profile_args or nil,
+        time = settings.timing or nil,
+        errors = settings.errors ~= false or nil,
+      })
+    end
+    return made
+  end
   return telemetry.auto({
     info = telemetry.code_info(dir),
     namespace = namespace,
@@ -255,19 +321,6 @@ end
 ---numbers" collision `telemetry.new()` warns about. One instance, N
 ---`wrap_loaded()` calls, is the only correct shape here.
 ---@internal
----What a followed target is wrapped with: the default module filter, plus what the target itself asks for.
----@param settings table
----@return RA.Telemetry.WrapLoadedOpts
-local function deep_wrap_opts(settings)
-  local telemetry = require("runtime-analysis.telemetry")
-  return vim.tbl_extend(
-    "force",
-    { module_filter = telemetry.default_module_filter },
-    settings.wrap_opts or {}
-  )
-end
-
----@internal
 ---@param target RA.Telemetry.ExtraTarget
 ---@return boolean wrapped  # false when nothing of this target is loaded yet
 local function wrap_extra(target)
@@ -355,7 +408,8 @@ end
 ---one lib module into another are counted as calls; with `inner` they are also counted per function as `inner`.
 ---@param lib_opts table
 ---@param aggregate string Namespace of the aggregate instance.
-local function wrap_lib_modules(lib_opts, aggregate)
+---@param at_load boolean|nil
+local function wrap_lib_modules(lib_opts, aggregate, at_load)
   local telemetry = require("runtime-analysis.telemetry")
   local registry = require("runtime-analysis.telemetry.registry")
   local control_ok, control = pcall(require, "lib.strategies.control")
@@ -363,7 +417,7 @@ local function wrap_lib_modules(lib_opts, aggregate)
     return
   end
   local root = debug.getinfo(control.keys, "S").source:match("^(@.*[/\\]lua[/\\]lib[/\\])")
-  wrap_extra({
+  local target = {
     namespace = "lib.nvim.modules",
     mains = { "lib" },
     persist = lib_opts.persist,
@@ -381,12 +435,17 @@ local function wrap_lib_modules(lib_opts, aggregate)
       -- asking for the caller costs about 1 µs per call (counting alone: some 30 ns), so only on request
       inner_source = lib_opts.inner and root or nil,
     },
-  })
+  }
+  wrap_extra(target)
+  if at_load then
+    hook_target(target.namespace, "lib", target, nil)
+  end
 end
 
 ---@internal
 ---@param lib_opts table
-local function wrap_lib_nvim(lib_opts)
+---@param at_load boolean|nil
+local function wrap_lib_nvim(lib_opts, at_load)
   local ok, telemetry_wrap = pcall(require, "lib.strategies.telemetry_wrap")
   if not ok then
     return
@@ -398,7 +457,7 @@ local function wrap_lib_nvim(lib_opts)
     dir = lib_opts.dir,
   })
   if lib_opts.deep then
-    wrap_lib_modules(lib_opts, aggregate and aggregate.namespace or "lib.nvim")
+    wrap_lib_modules(lib_opts, aggregate and aggregate.namespace or "lib.nvim", at_load)
   end
 end
 
@@ -529,6 +588,19 @@ function M.setup(opts)
   end
 
   followed_extra = {}
+  if opts.at_load and type(opts.extra) == "table" then
+    for _, target in ipairs(opts.extra) do
+      if
+        type(target) == "table"
+        and type(target.namespace) == "string"
+        and target.deep ~= false
+      then
+        for _, main in ipairs(target.mains or {}) do
+          hook_target(target.namespace, main, target, nil)
+        end
+      end
+    end
+  end
   if type(opts.extra) == "table" and #opts.extra > 0 then
     setup_extra(opts.extra)
     -- `extra` works without lazy.nvim, so its look again must not wait for the guard below.
@@ -550,7 +622,7 @@ function M.setup(opts)
 
   if opts.lib_nvim then
     started["lib.nvim"] = true
-    wrap_lib_nvim(opts.lib_nvim)
+    wrap_lib_nvim(opts.lib_nvim, opts.at_load)
   end
 
   -- After `lib_nvim` above, which does not depend on `plugins` at all -- a
@@ -586,6 +658,18 @@ function M.setup(opts)
       started[plugin_name] = true
       if settings.deep then
         followed[plugin_name] = { main = main, settings = settings }
+      end
+    end
+  end
+
+  -- Before the catch-up: what is loaded from here on is wrapped as it arrives.
+  if opts.at_load then
+    for _, plugin in pairs(lazy_config.plugins) do
+      local repo = type(plugin[1]) == "string" and plugin[1] or nil
+      local settings = repo and opts.plugins[repo]
+      local main = settings and settings.deep and lazy_loader.get_main(plugin)
+      if main then
+        hook_target(settings.namespace, main, settings, plugin.dir)
       end
     end
   end

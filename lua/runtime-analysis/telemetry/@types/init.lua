@@ -394,6 +394,7 @@
 ---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
 ---@field export? { exclude?: string[], dir?: string|fun(): string|nil }  # where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
+---@field at_load? boolean                                         # wrap the modules of deep targets the moment they are loaded (a searcher in `package.loaders`), default false
 ---@field retention_days? integer                                  # days of per-day timing kept on disk by every instance (default 30); longer than the measurement period
 
 -- ---------------------------------------------------------------------------

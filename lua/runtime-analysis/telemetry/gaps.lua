@@ -52,7 +52,7 @@ end
 
 ---@param targets table[] The instance's targets (`container`, `field`).
 ---@param scopes table<string, RA.Telemetry.WrapLoadedOpts> prefix -> options of `wrap_loaded()`
----@param rules { module_in_scope: fun(name: string, opts: table): boolean, in_scope: fun(name: string, fn: function, opts: table): boolean }
+---@param rules { module_in_scope: fun(name: string, opts: table): boolean, in_scope: fun(name: string, fn: function, opts: table): boolean, measured?: table<function, true> }
 ---@return RA.Telemetry.Gaps
 function M.of(targets, scopes, rules)
   local wrapped = {} ---@type table<table, table<string, true>>
@@ -92,7 +92,13 @@ function M.of(targets, scopes, rules)
       end
     end
     if opts then
-      if type(value) == "function" then
+      if type(value) == "function" and rules.measured and rules.measured[value] then
+        -- wrapped at load: the module is its one function
+        modules.loaded = modules.loaded + 1
+        modules.wrapped = modules.wrapped + 1
+        functions.loaded = functions.loaded + 1
+        functions.wrapped = functions.wrapped + 1
+      elseif type(value) == "function" then
         modules.loaded = modules.loaded + 1
         modules.unwrapped = modules.unwrapped + 1
         add(missing_modules, name, "not-a-table")

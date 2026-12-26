@@ -462,6 +462,9 @@ function M.new(opts)
   --- The prefixes `wrap_loaded()` was asked for, with its options: what "loaded but not measured" is counted against.
   ---@type table<string, RA.Telemetry.WrapLoadedOpts>
   local scopes = {}
+  --- Dispatchers handed out for modules that are a function (`wrap_module`).
+  ---@type table<function, true>
+  local dispatchers = setmetatable({}, { __mode = "k" })
   local running = false
   local attached = false
   local timer = nil
@@ -862,6 +865,33 @@ function M.new(opts)
     return n, mods
   end
 
+  ---Register ONE module under `prefix`, as `wrap_loaded()` would: what the load hook calls the moment a module is
+  ---there. A module that is a function cannot be wrapped in place: the returned dispatcher is to be used instead.
+  ---@param prefix string
+  ---@param name string The module's `require` name.
+  ---@param value table|function
+  ---@param wrap_opts? RA.Telemetry.WrapLoadedOpts
+  ---@return function|nil replacement
+  function inst.wrap_module(prefix, name, value, wrap_opts)
+    wrap_opts = wrap_opts or {}
+    scopes[prefix] = wrap_opts
+    if not module_in_scope(name, wrap_opts) then
+      return nil
+    end
+    local key_prefix
+    if name ~= prefix then
+      key_prefix = name:sub(#prefix + 2)
+    end
+    local scoped_opts = vim.tbl_extend("force", wrap_opts, { module_id = name })
+    if type(value) == "function" then
+      local dispatcher = inst.wrap_fn(value, key_prefix or name, scoped_opts)
+      dispatchers[dispatcher] = true
+      return dispatcher
+    end
+    inst.wrap(value, key_prefix, scoped_opts)
+    return nil
+  end
+
   ---Detach everything and forget the registered targets.
   function inst.unwrap()
     detach_all()
@@ -876,6 +906,7 @@ function M.new(opts)
     return require("runtime-analysis.telemetry.gaps").of(targets, scopes, {
       module_in_scope = module_in_scope,
       in_scope = in_scope,
+      measured = dispatchers,
     })
   end
 

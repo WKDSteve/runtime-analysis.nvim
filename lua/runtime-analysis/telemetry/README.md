@@ -569,6 +569,18 @@ directly is not in there. `lib_nvim = { deep = true }` adds a second namespace, 
 
 Off by default.
 
+### Wrapping at load (`at_load`)
+
+Wrapping after a plugin's `config()` misses a consumer that already copied a function into a `local`, and every call
+made before. `lazy.setup({ at_load = true, ... })` puts a searcher right behind `package.preload`: a module of a deep
+target (and of `lib.nvim.modules` with `deep`) is wrapped before `require` hands it to anybody, and a module that is a
+function is measured too. It loads nothing on its own, a failing wrap never fails the `require`, and a module's own
+error arrives unchanged (one stack frame more).
+
+Not covered: modules loaded before `setup()` ran (those are wrapped as before), a module's references to its own
+functions, modules first required in a fast event (the next rescan takes them), and a loader that somebody puts in
+front of the searcher afterwards (`vim.loader.enable()` after `setup()`). Off by default.
+
 ### Timing by day and outliers
 
 With `timing` on, every function keeps, beside its lifetime `n`/`total_ms`/`min_ms`/`max_ms`:
