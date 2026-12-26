@@ -3781,7 +3781,23 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
   // ~1500 function rows into the always-expanded default would bury the
   // module structure the tree exists to show. One extra row per node, opened
   // on demand, costs nothing until asked for.
-  function renderFunctionGroup(n){
+  //
+  // The rows of a group are built when something first shows them, not with
+  // the tree: on a map of thousands of files they were three quarters of the
+  // elements of the page, all of them behind closed groups. So whoever takes
+  // `hide` off a `.fnkids` list builds its rows first: the group's own click,
+  // `focusFunction`, "Expand all" and the text filter.
+  var fnRowsPending = Object.create(null); // node id -> builds the rows of its group
+
+  function buildFunctionRows(id){
+    var build = fnRowsPending[id];
+    if(!build) return;
+    delete fnRowsPending[id];
+    build();
+  }
+  function buildAllFunctionRows(){ Object.keys(fnRowsPending).forEach(buildFunctionRows); }
+
+  function renderFunctionGroup(n, nodeRow){
     var group = document.createElement("div");
 
     var head = document.createElement("div");
@@ -3792,23 +3808,31 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
     var list = document.createElement("div");
     list.className = "kids fnkids hide";
 
-    n.functions.forEach(function(fn){
-      var key = fnKey(n.id, fn.name);
-      var r = document.createElement("div");
-      r.className = "row k-fn";
-      r.dataset.fn = key;
-      r.dataset.id = n.id;
-      setMarkup(r, '<span class="tw"></span>' +
-        '<span class="nm">' + esc(fn.signature) + '</span>' +
-        '<span class="sm">' + prose(fn.summary || "") + '</span>');
-      r.addEventListener("click", function(){
-        navigate({ tab: "tree", id: n.id, fn: key });
+    fnRowsPending[n.id] = function(){
+      // The filters write `style.display` on the rows there are. A pass that
+      // left these rows unbuilt had no text (that one builds them all), so what
+      // it decided for them, by language, is what the node's own row shows.
+      var shown = nodeRow.style.display;
+      n.functions.forEach(function(fn){
+        var key = fnKey(n.id, fn.name);
+        var r = document.createElement("div");
+        r.className = "row k-fn";
+        r.dataset.fn = key;
+        r.dataset.id = n.id;
+        setMarkup(r, '<span class="tw"></span>' +
+          '<span class="nm">' + esc(fn.signature) + '</span>' +
+          '<span class="sm">' + prose(fn.summary || "") + '</span>');
+        r.addEventListener("click", function(){
+          navigate({ tab: "tree", id: n.id, fn: key });
+        });
+        r.style.display = shown;
+        list.appendChild(r);
       });
-      list.appendChild(r);
-    });
+    };
 
     head.addEventListener("click", function(ev){
       ev.stopPropagation();
+      buildFunctionRows(n.id);
       list.classList.toggle("hide");
       head.querySelector(".tw").textContent = list.classList.contains("hide") ? "▸" : "▾";
     });
@@ -3837,7 +3861,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
       var kidsEl = document.createElement("div");
       kidsEl.className = "kids";
       kids.forEach(function(k){ kidsEl.appendChild(renderNode(k)); });
-      if(hasFns) kidsEl.appendChild(renderFunctionGroup(n));
+      if(hasFns) kidsEl.appendChild(renderFunctionGroup(n, row));
       box.appendChild(kidsEl);
       row.querySelector(".tw").addEventListener("click", function(ev){
         ev.stopPropagation();
@@ -3884,6 +3908,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
     treeEl.querySelectorAll(".row.k-fn.sel").forEach(function(r){ r.classList.remove("sel"); });
     detailEl.querySelectorAll(".fn.focus").forEach(function(b){ b.classList.remove("focus"); });
     if(!key || !fnByKey[key]) return;
+    if(own(fnByKey, key)) buildFunctionRows(fnByKey[key].node.id);
     var row = treeEl.querySelector('.row.k-fn[data-fn="' + CSS.escape(key) + '"]');
     if(row){
       var list = row.parentNode;
@@ -3924,7 +3949,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
     telFetch(null).then(function(d){
       if(!d || !d.available) return;
       var by = {};
-      (d.rows || []).forEach(function(r){ by[r.ir_key] = r; });
+      telRows(d).forEach(function(r){ by[r.ir_key] = r; });
       detailEl.querySelectorAll(".fn[data-fn]").forEach(function(block){
         if(block.querySelector(".fn-rt")) return;
         appendMarkup(block, rtHTML(by[block.getAttribute("data-fn")]));
@@ -4206,6 +4231,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
   treeEl.appendChild(renderNode(byId[IR.root]));
 
   document.getElementById("expand").addEventListener("click", function(){
+    buildAllFunctionRows();
     treeEl.querySelectorAll(".kids").forEach(function(k){ k.classList.remove("hide"); });
     treeEl.querySelectorAll(".tw").forEach(function(t){ if(t.textContent) t.textContent = "▾"; });
   });
@@ -8179,6 +8205,10 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
     });
   }
 
+  // The rows of an answer, one per function. Several telemetry keys can mean one function: `functions` has them
+  // added up, `rows` has one row per key. A host from before `functions` answers `rows` alone.
+  function telRows(d){ return d.functions || d.rows || []; }
+
   function drawAnalysisTelemetry(){
     var host = document.getElementById("anbody");
     if(!historyAvailable()){
@@ -8307,8 +8337,8 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
       // Single-capture view — unchanged from before the picker existed,
       // just fed by whichever capture is currently selected instead of
       // always the live aggregate.
-      var totalRows = (dA.rows || []).length;
-      var rows = anFilter((dA.rows || []).map(function(r){
+      var totalRows = telRows(dA).length;
+      var rows = anFilter(telRows(dA).map(function(r){
         return {
           id: r.id, fn: r.fn, ir_key: r.ir_key, calls: r.calls,
           has_static_caller: r.has_static_caller,
@@ -8366,8 +8396,8 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
     // it either did not exist yet, or was never called, at the other
     // point in time, which is itself the answer to "what changed".
     var byKeyA = {}, byKeyB = {};
-    (dA.rows || []).forEach(function(r){ byKeyA[r.ir_key] = r; });
-    (dB.rows || []).forEach(function(r){ byKeyB[r.ir_key] = r; });
+    telRows(dA).forEach(function(r){ byKeyA[r.ir_key] = r; });
+    telRows(dB).forEach(function(r){ byKeyB[r.ir_key] = r; });
     var allKeys = Object.keys(byKeyA);
     Object.keys(byKeyB).forEach(function(k){ if(!(k in byKeyA)) allKeys.push(k); });
 
@@ -10771,6 +10801,8 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
   // inputs, is the only version that cannot drift.
   function applyTreeFilter(){
     var v = (q.value || "").toLowerCase().trim();
+    // A text matches function rows too and opens every group below.
+    if(v) buildAllFunctionRows();
     treeEl.querySelectorAll(".row").forEach(function(r){
       var hit;
       if(r.dataset.fn){
