@@ -1082,6 +1082,9 @@ end
 function M.setup(ra)
   composer.verb("RA", {
     desc = "runtime-analysis.nvim: the HTTP request runner",
+    -- A word no argument takes is refused instead of dropped: `history clear all`
+    -- must not clear anything. Arguments that may hold blanks are `greedy`.
+    strict = true,
     routes = {
       {
         path = { "request" },
@@ -1172,7 +1175,7 @@ function M.setup(ra)
       {
         path = { "env" },
         desc = "Show/select the environment {{vars}} resolve against",
-        args = { { name = "name", type = "RA_ENV_NAME", optional = true } },
+        args = { { name = "name", type = "RA_ENV_NAME", optional = true, greedy = true } },
         run = function(ctx)
           select_environment(ctx.args.name)
         end,
@@ -1238,6 +1241,7 @@ function M.setup(ra)
             name = "name",
             type = "STRING",
             optional = true,
+            greedy = true,
             desc = "Snapshot name (default: a timestamp)",
           },
         },

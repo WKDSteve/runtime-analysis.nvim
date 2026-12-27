@@ -48,6 +48,36 @@ return function(H)
     if got[1] ~= nil then
       eq(got[1], "before change", "first word: never the first word alone")
     end
+
+    -- Surplus words on routes without a free-text argument: refused, nothing runs.
+    local history = require("runtime-analysis.history")
+    local startup = require("runtime-analysis.startup")
+    local real_clear, real_start = history.clear, startup.start
+    local calls = 0
+    history.clear = function()
+      calls = calls + 1
+    end
+    startup.start = function()
+      calls = calls + 1
+      return false
+    end
+    local checked, check_err = pcall(function()
+      run("RA history clear")
+      eq(calls, 1, "surplus: the control clears once")
+      for _, line in ipairs({ "RA history clear all", "RA startup start now", "RA startup watch 5" }) do
+        calls = 0
+        run(line)
+        eq(calls, 0, "surplus: nothing runs for " .. line)
+      end
+      calls = 0
+      got = run("RA loaded snapshots rafw prefix")
+      eq(#got, 0, "surplus: listing with two words saves nothing")
+      eq(calls, 0, "surplus: listing with two words runs nothing")
+    end)
+    history.clear, startup.start = real_clear, real_start
+    if not checked then
+      error(check_err, 0)
+    end
   end)
 
   loaded.snapshot, vim.notify = real_snapshot, real_notify
