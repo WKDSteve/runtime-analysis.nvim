@@ -1960,7 +1960,7 @@ local export_prepare
 ---@param target_dir string
 ---@param opts? { dir?: string, report_opts?: RA.Telemetry.ReportOpts, exclude?: string[], only?: string[], json?: boolean }
 ---@return string[] written  # Markdown paths written, one per exported namespace
----@return string[] failed   # namespaces that had data but could not be written
+---@return string[] failed   # namespaces that had data but could not be read or written
 ---@return string[] json_written  # the `<ns>.json` beside each Markdown file (empty with `json = false`)
 ---@return string|nil manifest  # the `manifest.json` written with the JSON files, nil with `json = false` or on a failed write
 function M.export_all(target_dir, opts)
@@ -2027,7 +2027,19 @@ function export_prepare(target_dir, opts)
           or "not in the --only list",
       }
     end
-    local data = wanted and store.load_readonly(namespace, cache_opts) or nil
+    local data, load_err
+    if wanted then
+      data, load_err = store.load_readonly(namespace, cache_opts)
+      if not data then
+        -- the store lists it, so there is data: an export without it must not look complete
+        skipped[#skipped + 1] =
+          { namespace = namespace, reason = "unreadable: " .. tostring(load_err or "read failed") }
+        -- the daily copy keeps what it has of such a namespace and goes on
+        if not opts.share then
+          failed[#failed + 1] = namespace
+        end
+      end
+    end
     if data and share.data then
       data = share.data(data)
     end
