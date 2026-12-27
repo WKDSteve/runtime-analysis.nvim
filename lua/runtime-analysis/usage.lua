@@ -51,6 +51,9 @@ local M = {}
 local inst = nil
 ---@type fun(mode: string|string[], lhs: string, rhs: string|function, opts?: table)?
 local original_keymap_set = nil
+---The counting wrapper of the running `start()`.
+---@type function?
+local installed_keymap_set = nil
 ---@type table<string, function>
 local wrapped_commands = {}
 local augroup = nil
@@ -65,22 +68,20 @@ local function mode_key(mode)
   return mode
 end
 
+---The counting `vim.keymap.set` of one `start()`, around `real`. A reference to it may outlive `stop()`
+---(`local map = vim.keymap.set`, or another plugin's wrapper on top): it then still maps, without counting.
 ---@internal
----@param mode string|string[]
----@param lhs string
----@param rhs string|function
----@param opts? table
-local function wrap_keymap_set(mode, lhs, rhs, opts)
-  if type(rhs) == "function" and inst then
-    rhs = inst.wrap_fn(rhs, ("keymap %s %s"):format(mode_key(mode), lhs))
+---@param real fun(mode: string|string[], lhs: string, rhs: string|function, opts?: table)
+---@return fun(mode: string|string[], lhs: string, rhs: string|function, opts?: table)
+local function counting_keymap_set(real)
+  local function set(mode, lhs, rhs, opts)
+    -- only the newest one counts: an older one below it would count the same press again
+    if installed_keymap_set == set and type(rhs) == "function" and inst then
+      rhs = inst.wrap_fn(rhs, ("keymap %s %s"):format(mode_key(mode), lhs))
+    end
+    return real(mode, lhs, rhs, opts)
   end
-  -- Only installed as `vim.keymap.set` while `original_keymap_set` holds the
-  -- real one, so this is unreachable in practice -- but a stale reference
-  -- surviving a teardown would otherwise be a nil call, not a no-op.
-  if not original_keymap_set then
-    return
-  end
-  return original_keymap_set(mode, lhs, rhs, opts)
+  return set
 end
 
 ---Record one press of `name`, wrapping a trivial no-op through `inst`
@@ -139,7 +140,8 @@ function M.start(opts)
 
   wrapped_commands = {}
   original_keymap_set = vim.keymap.set
-  vim.keymap.set = wrap_keymap_set
+  installed_keymap_set = counting_keymap_set(original_keymap_set)
+  vim.keymap.set = installed_keymap_set
 
   -- Raw augroup rather than autocmd.group(): M.stop() below deletes it by id
   -- and M.start() may run again later, and autocmd.group()'s name->id cache
@@ -168,8 +170,11 @@ function M.stop()
   if not inst then
     return false
   end
-  vim.keymap.set = original_keymap_set
-  original_keymap_set = nil
+  -- somebody else's wrapper on top stays where it is
+  if vim.keymap.set == installed_keymap_set then
+    vim.keymap.set = original_keymap_set
+  end
+  installed_keymap_set, original_keymap_set = nil, nil
   if augroup then
     vim.api.nvim_del_augroup_by_id(augroup)
     augroup = nil
