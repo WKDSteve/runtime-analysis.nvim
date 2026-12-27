@@ -27,4 +27,23 @@ return function(H)
   -- left out on purpose is not a failure
   local _, not_failed = telemetry.export_all(root .. "/only", { dir = dir, only = { "fine.nvim" } })
   same(not_failed, {}, "a namespace that was not asked for is not read, so not failed")
+
+  -- listed, but its file is gone by the time it is read: left out, not a failure
+  vim.fn.delete(dir .. "/telemetry/broken.nvim.json")
+  local listed = store.namespaces
+  store.namespaces = function()
+    return { "fine.nvim", "gone.nvim" }
+  end
+  local good, problem = pcall(function()
+    local _, gone_failed, _, gone_manifest = telemetry.export_all(root .. "/gone", { dir = dir })
+    same(gone_failed, {}, "a removed file is not a failure")
+    local listing = vim.json.decode(table.concat(vim.fn.readfile(gone_manifest), "\n"))
+    eq(#listing.skipped, 1, "but the manifest names it")
+    eq(listing.skipped[1].namespace, "gone.nvim")
+    eq(listing.skipped[1].reason, "removed while exporting")
+  end)
+  store.namespaces = listed
+  if not good then
+    error(problem, 0)
+  end
 end

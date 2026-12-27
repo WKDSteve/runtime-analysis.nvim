@@ -2032,7 +2032,14 @@ function export_prepare(target_dir, opts)
     local data, load_err
     if wanted then
       data, load_err = store.load_readonly(namespace, cache_opts)
-      if not data then
+      if
+        not data
+        and not load_err
+        and not vim.uv.fs_stat(store.data_path(namespace, cache_opts))
+      then
+        -- removed between listing and reading: there is nothing left to export
+        skipped[#skipped + 1] = { namespace = namespace, reason = "removed while exporting" }
+      elseif not data then
         -- the store lists it, so there is data: an export without it must not look complete
         skipped[#skipped + 1] =
           { namespace = namespace, reason = "unreadable: " .. tostring(load_err or "read failed") }
