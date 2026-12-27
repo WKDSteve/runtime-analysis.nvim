@@ -974,6 +974,8 @@ what is on disk (`telemetry.load()` + `report.build()`, no live instance
 required), one `<namespace>.md` file per namespace (plus `manifest.json`: host, export time, retention, code state, per namespace collection start, sessions, function count and day range, and the namespaces left out with the reason) into the given
 directory — the way to get every instrumented plugin's report in one
 command without first loading all of them in the same session.
+A namespace whose file cannot be read is named in the manifest and reported as failed; one whose file is removed
+while the export runs is named in the manifest only.
 
 Beside each report goes `<namespace>.json`: the raw aggregate exactly as the
 store holds it (per-day timing, buckets, argument fingerprints — everything the
