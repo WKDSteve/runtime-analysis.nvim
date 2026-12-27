@@ -286,6 +286,15 @@ function M.record(method, url, status, note, opts, measure)
   require("runtime-analysis.transcript").add(method, M.redact_url(url), status, note)
   local key = cache_key()
   local entries, load_err = read_entries(key, opts)
+  if load_err and load_err:find("^read failed") then
+    -- the file is there and was not read: saving now would replace all it holds with this one request
+    notify.warn(
+      ("this request was not added to the history, which could not be read just now (%s)"):format(
+        load_err
+      )
+    )
+    return
+  end
   if load_err then
     notify.warn(
       ("this project's request history was unreadable and is being rebuilt; the original file was kept as a backup (%s)"):format(
