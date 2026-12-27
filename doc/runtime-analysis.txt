@@ -837,6 +837,11 @@ What has shipped, and why: docs/FEATURE_LOG.md. Ideas
 that only exist between this plugin and its siblings (docmap.nvim,
 mdview.nvim, lib.nvim): docs/IDEAS.md.
 
+Not covered in this help file: GraphQL bodies (`X-Request-Type: GraphQL`)
+and `multipart/form-data` bodies with `< ./file` parts, see
+docs/commands.md; the statusline light
+`require("runtime-analysis.statusline").status()`, see docs/statusline.md.
+
 ==============================================================================
 
 ==============================================================================
