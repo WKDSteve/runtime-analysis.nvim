@@ -1111,17 +1111,28 @@ local function cmd_disable(call)
   -- instance to exist — disabling something before it has ever loaded
   -- this session is the common case, not an edge case.
   if rest and rest ~= "" then
-    mod[first](rest)
-    notify.info(("%sd %s"):format(first, rest))
+    if mod[first](rest) then
+      notify.info(("%sd %s"):format(first, rest))
+    else
+      notify.error(
+        ("could not save that %s is %sd -- it does not hold after a restart"):format(rest, first)
+      )
+    end
     return
   end
 
-  local n = 0
+  local n, unsaved = 0, {}
   for _, inst in ipairs(mod.instances()) do
-    mod[first](inst.namespace)
-    n = n + 1
+    if mod[first](inst.namespace) then
+      n = n + 1
+    else
+      unsaved[#unsaved + 1] = inst.namespace
+    end
   end
   notify.info(("%sd %d instance(s)"):format(first, n))
+  if #unsaved > 0 then
+    notify.error(("could not save the change for: %s"):format(table.concat(unsaved, ", ")))
+  end
 end
 
 ---`:RATelemetry disabled`

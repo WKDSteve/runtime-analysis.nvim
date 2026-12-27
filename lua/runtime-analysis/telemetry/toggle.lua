@@ -105,8 +105,29 @@ end
 ---@internal
 ---@param d table<string, boolean>
 ---@param opts? Lib.Cache.Opts
+---@return boolean saved
 local function persist(d, opts)
-  pcall(disk.save, CACHE_KEY, { disabled = d }, opts or { dir = paths.dir() })
+  local ok, saved = pcall(disk.save, CACHE_KEY, { disabled = d }, opts or { dir = paths.dir() })
+  return ok and saved == true
+end
+
+---The table to change, from the file as it is now: the session's copy may be older than a change made through
+---an instance's own `dir` or by another Neovim, and saving that copy would undo it.
+---@internal
+---@param opts? Lib.Cache.Opts
+---@return table<string, boolean>|nil  # nil: the file is there and could not be read, so it must not be written
+local function load_for_change(opts)
+  local ok, data, err = pcall(disk.load, CACHE_KEY, opts or { dir = paths.dir() })
+  if not ok or (err and err:find("^read failed")) then
+    return nil
+  end
+  if err then
+    warn_corrupt_once(err)
+  end
+  if type(data) == "table" and type(data.disabled) == "table" then
+    return data.disabled
+  end
+  return {}
 end
 
 ---@param namespace string
@@ -118,20 +139,39 @@ end
 
 ---@param namespace string
 ---@param opts? Lib.Cache.Opts
+---@return boolean saved
 function M.disable(namespace, opts)
-  local d = load(opts)
+  local d = load_for_change(opts)
+  if not d then
+    return false
+  end
   d[namespace] = true
-  persist(d, opts)
+  local saved = persist(d, opts)
+  -- held for this session even when it could not be written
+  if not (opts and opts.dir) then
+    disabled = d
+  end
+  return saved
 end
 
 ---@param namespace string
 ---@param opts? Lib.Cache.Opts
+---@return boolean saved  # also true when it was not disabled
 function M.enable(namespace, opts)
-  local d = load(opts)
+  local d = load_for_change(opts)
+  if not d then
+    return false
+  end
   if d[namespace] then
     d[namespace] = nil
-    persist(d, opts)
+    if not persist(d, opts) then
+      return false
+    end
   end
+  if not (opts and opts.dir) then
+    disabled = d
+  end
+  return true
 end
 
 ---Every namespace currently marked disabled, sorted.

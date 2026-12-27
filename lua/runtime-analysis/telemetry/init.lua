@@ -2321,23 +2321,27 @@ end
 ---not-yet-created namespace always uses the default dir, since nothing yet
 ---knows what dir a future instance will pick.
 ---@param namespace string
+---@return boolean saved  # false: stopped for this session only, the flag could not be written
 function M.disable(namespace)
   local inst = M.get(namespace)
-  toggle.disable(namespace, inst and inst._cache_opts or nil)
+  local saved = toggle.disable(namespace, inst and inst._cache_opts or nil)
   if inst then
     inst.stop()
   end
+  return saved
 end
 
 ---Clear a persistent disable. Resumes a live instance immediately if one
 ---exists (with whatever `start()` options it was last given).
 ---@param namespace string
+---@return boolean saved  # false: the flag could not be changed on disk
 function M.enable(namespace)
   local inst = M.get(namespace)
-  toggle.enable(namespace, inst and inst._cache_opts or nil)
+  local saved = toggle.enable(namespace, inst and inst._cache_opts or nil)
   if inst then
     inst.start()
   end
+  return saved
 end
 
 ---@param namespace string
