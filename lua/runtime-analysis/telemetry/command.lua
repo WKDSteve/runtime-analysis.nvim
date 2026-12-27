@@ -1460,9 +1460,11 @@ local function cmd_snapshot(call)
     notify.warn("usage: :RATelemetry snapshot <namespace> [name]")
     return
   end
-  local saved_name = mod.snapshot(rest, call.fargs[3])
+  local saved_name, err = mod.snapshot(rest, call.fargs[3])
   if saved_name then
     notify.info(("saved snapshot %q for %s"):format(saved_name, rest))
+  elseif err then
+    notify.error(("snapshot of %s: %s"):format(rest, err))
   else
     notify.warn(
       ("nothing to snapshot for %q -- no live instance and nothing persisted yet"):format(rest)

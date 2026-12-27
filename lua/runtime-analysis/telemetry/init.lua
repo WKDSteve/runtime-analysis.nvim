@@ -1667,6 +1667,7 @@ end
 ---override, or `false` to record no device at all.
 ---@return string|nil saved_name `nil` when nothing could be captured at all
 ---(no live instance and nothing was ever persisted for `namespace`).
+---@return string|nil err why, when there was something to capture and it was not saved
 function M.snapshot(namespace, name, opts)
   if type(namespace) ~= "string" or namespace == "" then
     return nil
@@ -1681,8 +1682,9 @@ function M.snapshot(namespace, name, opts)
   -- live instance and for one whose instance never set an override.
   local keep = (inst and inst._snapshot_retention) or M.SNAPSHOT_RETENTION
 
-  if inst then
-    inst.flush()
+  -- the snapshot is read from disk: without this session's counts there it would be taken for complete
+  if inst and not inst.flush() then
+    return nil, "the counts of this session could not be written; no snapshot was saved"
   end
 
   local data = store.load_readonly(namespace, cache_opts)
@@ -1706,7 +1708,7 @@ function M.snapshot(namespace, name, opts)
   local snapshot_name = store.sanitize_snapshot_name(name or tostring(os.date("%Y-%m-%dT%H-%M-%S")))
   local ok = store.save_snapshot(namespace, snapshot_name, data, cache_opts)
   if not ok then
-    return nil
+    return nil, "the snapshot file could not be written"
   end
 
   store.evict_old_snapshots(namespace, keep, cache_opts)
