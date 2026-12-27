@@ -320,8 +320,10 @@ function M.start(opts)
   -- A run of 0 keeps measuring until `stop()`/`report()` — for "reproduce the
   -- hang, then look", where nobody knows in advance how long that takes.
   if opts.duration_ms and opts.duration_ms > 0 then
+    local run = state
     vim.defer_fn(function()
-      if M.is_running() then
+      -- a run started since then has its own deadline, or none
+      if state == run and M.is_running() then
         M.report()
       end
     end, opts.duration_ms)
