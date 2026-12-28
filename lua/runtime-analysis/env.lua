@@ -66,7 +66,21 @@ local function read_env_file(path)
   if not decoded then
     return {}, ("%s: %s"):format(path, err or "invalid JSON")
   end
-  return decoded, nil
+  if type(decoded) ~= "table" or (vim.islist(decoded) and #decoded > 0) then
+    return {}, ("%s: not a JSON object"):format(path)
+  end
+  -- the file comes with the repository: keep what has the right shape, name what has not
+  local envs, bad = {}, {}
+  for name, vars in pairs(decoded) do
+    if type(vars) == "table" then
+      envs[name] = vars
+    elseif name:sub(1, 1) ~= "$" then -- "$schema" and the like name no environment
+      bad[#bad + 1] = name
+    end
+  end
+  table.sort(bad)
+  local shape = #bad > 0 and ("%s: not an object: %s"):format(path, table.concat(bad, ", ")) or nil
+  return envs, shape
 end
 
 -- Warn at most once per session — a nudge, not a repeated nag every time a

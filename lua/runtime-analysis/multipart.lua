@@ -237,6 +237,18 @@ local function form_word(value, force)
   return '"' .. value:gsub('[\\"]', "\\%0") .. '"'
 end
 
+---Whether `type_` can stand in `type=` of `-F`: curl reads more from there (`;headers=@file` takes a file,
+---`;filename=` renames, "," starts another file), so only a media type with a `charset` passes.
+---@param type_ string
+---@return boolean
+local function plain_media_type(type_)
+  local rest = type_:match("^[%w!#$&^_.+%-]+/[%w!#$&^_.+%-]+(.*)$")
+  if not rest then
+    return false
+  end
+  return rest == "" or rest:match("^%s*;%s*[Cc][Hh][Aa][Rr][Ss][Ee][Tt]=[%w_.%-]+$") ~= nil
+end
+
 ---The reverse direction, for `:RA export`: one `-F` argument value per
 ---part, ready for `curl.lua`'s own `shq`-quoting — `"name=value"` for a
 ---literal field, `"name=@path;filename=...;type=..."` for a file
@@ -263,6 +275,13 @@ function M.to_curl_flags(body, content_type)
     if name then
       local content, file_ref = part_content(part)
       local ct = part.headers["content-type"]
+      -- curl splits at the first "=": the rest of such a name would be read as the value, "@file" included
+      if name:find("=", 1, true) then
+        return nil, 'a field name with "=" cannot be written as -F'
+      end
+      if ct and not plain_media_type(ct) then
+        return nil, "a part's Content-Type cannot be written as -F: " .. ct
+      end
       if file_ref then
         local spec = ("%s=@%s"):format(name, form_word(file_ref))
         if filename and filename ~= "" then

@@ -269,4 +269,40 @@ return function(H)
     eq(flags and flags[1], "f=@f.txt", "multipart: and exported as a file")
     vim.fn.delete(dir, "rf")
   end
+
+  -- `-F` reads files by its own syntax: a part that could use it is exported as the body text, not as a flag
+  do
+    local curl = require("runtime-analysis.curl")
+    local function export(name, ctype)
+      return curl.format({
+        method = "POST",
+        url = "https://example.test",
+        headers = { ["Content-Type"] = "multipart/form-data; boundary=B" },
+        body = table.concat({
+          "--B",
+          'Content-Disposition: form-data; name="' .. name .. '"',
+          ctype and ("Content-Type: " .. ctype) or "X-None: 1",
+          "",
+          "hello",
+          "--B--",
+        }, "\n"),
+      })
+    end
+    for _, case in ipairs({
+      { "note=@/secret.txt" },
+      { "note", "text/plain;headers=@/secret.txt" },
+      { "note", "text/plain; filename=x" },
+      { "note", "text/plain,@/secret.txt" },
+    }) do
+      local cmd = export(case[1], case[2])
+      eq(cmd:find("-F ", 1, true), nil, "export: no -F for " .. case[1] .. " " .. tostring(case[2]))
+      eq(cmd:find("--data-raw", 1, true) ~= nil, true, "export: the body as text")
+    end
+    local plain = export("note", "text/plain; charset=utf-8")
+    eq(
+      plain:find("-F 'note=\"hello\";type=text/plain; charset=utf-8'", 1, true) ~= nil,
+      true,
+      plain
+    )
+  end
 end

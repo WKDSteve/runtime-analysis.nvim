@@ -10,6 +10,31 @@ return function(H)
   local eq, ok = H.eq, H.ok
   local env = require("runtime-analysis.env")
 
+  -- a file of another shape is a message, never a Lua error
+  for _, case in ipairs({
+    { text = '{"dev":"x","ok":{"a":"1"}}', names = "ok", says = "dev" },
+    { text = "42", names = "", says = "not a JSON object" },
+    { text = '["a"]', names = "", says = "not a JSON object" },
+    { text = '{"$schema":"x","dev":{}}', names = "dev" },
+  }) do
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    vim.fn.writefile({ case.text }, dir .. "/http-client.env.json")
+    local ran, names, err = pcall(env.list_names, { root = dir })
+    eq(ran, true, "shape: " .. case.text)
+    eq(
+      ran and table.concat(names, ","),
+      case.names,
+      "shape: the usable environments of " .. case.text
+    )
+    if case.says then
+      ok(err and err:find(case.says, 1, true), "shape: said for " .. case.text)
+    else
+      eq(err, nil, "shape: nothing to say for " .. case.text)
+    end
+    vim.fn.delete(dir, "rf")
+  end
+
   ---@param dir string
   ---@param filename string
   ---@param tbl table
