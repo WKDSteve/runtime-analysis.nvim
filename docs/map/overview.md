@@ -110,21 +110,20 @@ flowchart LR
 
 ## Drift
 
-0 errors · 0 warnings · 7 info
+0 errors · 0 warnings · 6 info
 
 No errors or warnings.
 
 
 <details>
-<summary>7 informational findings</summary>
+<summary>6 informational findings</summary>
 
 
 | Check | Message |
 |---|---|
-| `missing-readme` | lua/runtime-analysis has no README.md |
+| `undocumented-param` | mask_bucket: parameters declared 1, with an @param line 0 |
 | `undocumented-param` | keep_richer: parameters declared 2, with an @param line 0 |
 | `undocumented-param` | export_into: parameters declared 1, with an @param line 0 |
-| `undocumented-param` | mask_bucket: parameters declared 1, with an @param line 0 |
 | `undocumented-param` | searcher: parameters declared 1, with an @param line 0 |
 | `unreferenced-module` | runtime-analysis.bench is required by no other file in the tree |
 | `unreferenced-module` | runtime-analysis.statusline is required by no other file in the tree |
