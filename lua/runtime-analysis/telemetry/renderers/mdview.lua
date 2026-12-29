@@ -46,7 +46,9 @@ function M.open(lines, path)
 
   -- Table form: the path reaches `:MDView` as one word. Its `<f-args>` keeps the backslash
   -- `fnameescape` puts before a `$`, `%` or `#`.
-  local ok_cmd, cmd_err = pcall(vim.cmd, { cmd = "MDView", args = { "standalone", path } })
+  local ok_cmd, cmd_err = pcall(function()
+    vim.cmd({ cmd = "MDView", args = { "standalone", path } })
+  end)
   if not ok_cmd then
     return false, "MDView standalone failed: " .. tostring(cmd_err)
   end

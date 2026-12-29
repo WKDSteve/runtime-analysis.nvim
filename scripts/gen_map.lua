@@ -144,7 +144,8 @@ for _, key in ipairs(names) do
     )
   end
 end
-local _, findings = require("docmap").scan_full(opts)
+local docmap = require("docmap") ---@type table
+local _, findings = docmap.scan_full(opts)
 local missing = 0
 for _, f in ipairs(findings) do
   if f.check == "sibling-reference-missing" then

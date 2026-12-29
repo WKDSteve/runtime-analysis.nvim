@@ -120,7 +120,7 @@ local function try_pretty_json(body)
   return body_lines(pretty), decoded
 end
 
----@class RA.Runner.Meta
+---@class RA.Runner.Meta : RA.History.Measure
 ---@field status integer? HTTP status; `nil` when curl itself failed
 ---@field body_start integer? First body line, for `view.lua`
 ---@field is_json boolean? Whether the body is shown pretty-printed as JSON

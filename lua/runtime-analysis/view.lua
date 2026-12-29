@@ -114,7 +114,9 @@ function M.show(lines, opts)
     for _, w in ipairs(vim.api.nvim_list_wins()) do
       windows_before[w] = true
     end
-    local ok_split = pcall(vim.cmd, split_cmd)
+    local ok_split = pcall(function()
+      vim.cmd(split_cmd)
+    end)
     if not ok_split then
       bad_split_value = split_cmd
       notify.warn(

@@ -50,9 +50,14 @@ local function capped(list)
   return vim.list_slice(list, 1, M.MAX_NAMES)
 end
 
+---@class RA.Telemetry.Gaps.Rules
+---@field module_in_scope fun(name: string, opts: table): boolean
+---@field in_scope fun(name: string, fn: function, opts: table): boolean
+---@field measured? table<function, true> Dispatchers of modules that are a function.
+
 ---@param targets table[] The instance's targets (`container`, `field`).
 ---@param scopes table<string, RA.Telemetry.WrapLoadedOpts> prefix -> options of `wrap_loaded()`
----@param rules { module_in_scope: fun(name: string, opts: table): boolean, in_scope: fun(name: string, fn: function, opts: table): boolean, measured?: table<function, true> }
+---@param rules RA.Telemetry.Gaps.Rules
 ---@return RA.Telemetry.Gaps
 function M.of(targets, scopes, rules)
   local wrapped = {} ---@type table<table, table<string, true>>
@@ -166,7 +171,9 @@ end
 ---@param names boolean Also list what is missing.
 ---@return string[]
 function M.lines(namespace, gaps, names)
-  if not gaps.scoped then
+  local m, f = gaps.modules, gaps.functions
+  -- the numbers are there exactly when `scoped` is true
+  if not (gaps.scoped and m and f) then
     return {
       ("%s — %d function(s) measured; how many are loaded is unknown (wrapped one by one, not by module prefix)"):format(
         namespace,
@@ -174,7 +181,6 @@ function M.lines(namespace, gaps, names)
       ),
     }
   end
-  local m, f = gaps.modules, gaps.functions
   local out = {
     ("%s — modules: %d loaded, %d measured, %d not; functions: %d loaded, %d measured, %d not"):format(
       namespace,
@@ -192,16 +198,17 @@ function M.lines(namespace, gaps, names)
   if not names then
     return out
   end
-  for _, e in ipairs(gaps.unwrapped_functions) do
+  local missing = gaps.unwrapped_functions or {}
+  for _, e in ipairs(missing) do
     out[#out + 1] = ("  · %s (%s)"):format(e.name, e.reason)
   end
-  for _, e in ipairs(gaps.unwrapped_modules) do
+  for _, e in ipairs(gaps.unwrapped_modules or {}) do
     if e.reason == "not-a-table" then
       out[#out + 1] = ("  · %s (%s)"):format(e.name, e.reason)
     end
   end
-  if f.unwrapped > #gaps.unwrapped_functions then
-    out[#out + 1] = ("  … %d more"):format(f.unwrapped - #gaps.unwrapped_functions)
+  if f.unwrapped > #missing then
+    out[#out + 1] = ("  … %d more"):format(f.unwrapped - #missing)
   end
   out[#out + 1] = "  and in every measured function:"
   for _, l in ipairs(M.LIMITS) do

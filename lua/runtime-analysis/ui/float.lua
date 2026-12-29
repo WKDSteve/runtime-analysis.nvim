@@ -24,6 +24,13 @@ local M = {}
 ---@field legend? string Shown in the winbar. Omitted keys still work; they are just not advertised there.
 ---@field run fun(bufnr: integer, set_lines: fun(lines: string[]), set_title: fun(title: string)): nil
 
+---One entry of `keys` as `ui.kit.viewer` takes it (ui.nvim is optional, so its types are not known here).
+---@class RA.UI.Float.ViewerKey
+---@field lhs string
+---@field desc string
+---@field legend? string
+---@field run fun(view: { bufnr: integer, set_lines: fun(lines: string[]), set_title: fun(title: string) }): nil
+
 ---@class RA.UI.Float.Opts
 ---@field on_refresh? fun(): string[]|nil Recompute and return fresh lines for the same view.
 ---@field on_drilldown? fun(key: string): string[]|nil, string|nil Offered the row key under the cursor on `<CR>`; returning `lines[, title]` swaps this same float to that view in place, returning nothing leaves the float as is.
@@ -38,9 +45,9 @@ local M = {}
 ---The `ui.kit.viewer` keys for this call: the built-in ones this call has the
 ---handlers for, then the caller's own.
 ---@param opts RA.UI.Float.Opts
----@return Ui.Kit.ViewerKey[]
+---@return RA.UI.Float.ViewerKey[]
 local function viewer_keys(opts)
-  ---@type Ui.Kit.ViewerKey[]
+  ---@type RA.UI.Float.ViewerKey[]
   local keys = {}
   if opts.on_refresh then
     keys[#keys + 1] = {

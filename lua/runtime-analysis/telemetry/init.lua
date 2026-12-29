@@ -501,7 +501,7 @@ function M.new(opts)
   ---@type { module: table, name: string, before: function, proxy: function }[]
   local factories = {}
   local counting_layers = setmetatable({}, { __mode = "k" }) ---@type table<function, true>
-  ---@type table<string, { class: string, role: string, module: string }>
+  ---@type table<string, RA.Telemetry.ClassMeta>
   local class_meta = {}
   local running = false
   local attached = false
@@ -548,19 +548,19 @@ function M.new(opts)
   -- -------------------------------------------------------------------------
 
   ---@param key string
-  ---@param fp string|nil
-  ---@param dur number|nil
-  ---@param errored boolean
-  ---@param err_fp string|nil set only when `errored`
+  ---@param fp? string
+  ---@param dur? number
+  ---@param errored? boolean
+  ---@param err_fp? string set only when `errored`
   ---and the subscribing instance opted into `errors`; fingerprinted the
   ---same way an argument is, via the identical bounded-cardinality bucket.
-  ---@param caller_key string|nil `"short_src:line"` of
+  ---@param caller_key? string `"short_src:line"` of
   ---the immediate caller, set only when the subscribing instance opted into
   ---`call_tree`. Accumulated through the identical bounded-cardinality
   ---bucket `args`/`error_fp` already use — a caller site is a fingerprint
   ---like any other, just derived from `debug.getinfo` instead of the call's
   ---own arguments.
-  ---@param inner boolean|nil The caller is part of the measured library (`WrapOpts.inner_source`).
+  ---@param inner? boolean The caller is part of the measured library (`WrapOpts.inner_source`).
   function inst._record(key, fp, dur, errored, err_fp, caller_key, inner)
     local fns = pending.functions
     local s = fns[key]
@@ -837,7 +837,7 @@ function M.new(opts)
   ---@param wrap_opts RA.Telemetry.WrapLoadedOpts
   ---@param originals table<string, function>
   local function wrap_factories(module, module_id, key_prefix, wrap_opts, originals)
-    local names = wrap_opts.factories and wrap_opts.factories[module_id]
+    local names = wrap_opts.factories and wrap_opts.factories[module_id] ---@type string[]?
     if not names then
       return
     end
@@ -906,7 +906,8 @@ function M.new(opts)
   ---@return table<string, function>
   local function factory_originals(module, module_id, wrap_opts)
     local out = {}
-    for _, name in ipairs(wrap_opts.factories and wrap_opts.factories[module_id] or {}) do
+    local names = wrap_opts.factories and wrap_opts.factories[module_id] ---@type string[]?
+    for _, name in ipairs(names or {}) do
       local fn = rawget(module, name)
       if type(fn) == "function" then
         out[name] = registry.original_of(fn)
@@ -1528,7 +1529,7 @@ end
 ---repository, the files cannot answer it the way git would, or lib.nvim is too old to read them.
 ---A later analysis uses it to tell which code the numbers were measured on.
 ---@param dir string|nil
----@return { branch: string|nil, commit: string }|nil
+---@return table<string, string>|nil  # `commit`, and `branch` when HEAD is on one
 function M.code_info(dir)
   if type(dir) ~= "string" or dir == "" then
     return nil
@@ -1841,7 +1842,7 @@ local function day_range(days)
 end
 
 ---The code state of this plugin itself (`code_info` of its repository), nil when it is not a git checkout.
----@return { branch: string|nil, commit: string }|nil
+---@return table<string, string>|nil  # `commit`, and `branch` when HEAD is on one
 local function own_code_info()
   local src = debug.getinfo(1, "S").source:gsub("^@", "")
   -- <root>/lua/runtime-analysis/telemetry/init.lua

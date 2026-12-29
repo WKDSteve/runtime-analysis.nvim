@@ -107,7 +107,7 @@ function M.open_request(lines)
   end
   vim.bo[bufnr].filetype = ft
 
-  if not valid_lines(lines) then
+  if not lines or not valid_lines(lines) then
     lines = { "GET https://", "" }
   end
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)

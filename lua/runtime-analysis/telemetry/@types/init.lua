@@ -118,8 +118,19 @@
 ---@field distinct integer               # distinct fingerprints seen, including evicted ones
 ---@field n? integer                     # size of `values`, tracked so the hot path never counts keys
 
+---What is known about a key that a factory led to: the class, `"constructor"`, `"method"` or `"static"`, and the module of the class.
+---@class RA.Telemetry.ClassMeta
+---@field class string
+---@field role string
+---@field module string
+
 ---@class RA.Telemetry.FnStats
 ---@field calls integer
+---@field inner? integer                   # calls that came from the measured library itself (`WrapOpts.inner_source`)
+---@field instances? integer               # objects a measured factory handed out
+---@field class? string                    # only in an export: see `RA.Telemetry.ClassMeta`
+---@field role? string                     # only in an export
+---@field module? string                   # only in an export
 ---@field errors? integer
 ---@field timing? RA.Telemetry.Timing
 ---@field args? RA.Telemetry.ArgStats
@@ -134,8 +145,9 @@
 ---@field days table<string, table<string, integer>>          # "YYYY-MM-DD" -> key -> calls
 ---@field reminded table<string, boolean>                     # threshold name -> already notified
 ---@field modules table<string, string>                       # wrapped key -> real Lua module path, only for keys this module can resolve (see WrapOpts.module_id / wrap_loaded); a key with no entry is unmatched, not zero-calls
+---@field classes? table<string, RA.Telemetry.ClassMeta>      # wrapped key -> class of what a factory returned; absent in older stores
 ---@field since? table<string, string>                      # wrapped key -> first day ("YYYY-MM-DD") it was measured; absent in older stores
----@field info table<string, string>                          # free-form metadata from Options.info — last-write-wins on merge, not accumulated, since a newer session's branch/version supersedes an older one rather than adding to it
+---@field info? table<string, string>                         # free-form metadata from Options.info — last-write-wins on merge, not accumulated, since a newer session's branch/version supersedes an older one rather than adding to it
 
 ---@class RA.Telemetry.Gaps
 ---@field scoped boolean                                      # false without a `wrap_loaded()` prefix: "loaded" is then unknown
@@ -258,6 +270,8 @@
 ---@field wrap_fn fun(fn: function, key: string, opts?: RA.Telemetry.WrapOpts): function
 ---@field track_table fun(t: table, key: string, opts?: { reads?: boolean, writes?: boolean }): (fun(field: any): any), (fun(field: any, value: any))
 ---@field wrap_loaded fun(prefix: string, opts?: RA.Telemetry.WrapLoadedOpts): integer, integer
+---@field wrap_module fun(prefix: string, name: string, value: table|function, opts?: RA.Telemetry.WrapLoadedOpts): function|nil # one module as `wrap_loaded()` would; a function module gives the dispatcher to use instead
+---@field gaps fun(): RA.Telemetry.Gaps              # what is loaded and not measured
 ---@field unwrap fun(): nil
 ---@field start fun(opts?: RA.Telemetry.StartOpts): boolean
 ---@field stop fun(): boolean
@@ -280,6 +294,7 @@
 --- private: both are read from other files.
 ---@field _cache_opts { dir: string }         # where this namespace's data, reports and toggles live
 ---@field _snapshot_retention integer|nil     # per-instance override for M.SNAPSHOT_RETENTION; nil = read the module default at snapshot() time
+---@field _unsaved fun(): boolean             # something was counted since the last flush
 ---@field _check_reminder fun(data: RA.Telemetry.Data): nil  # queues a reminder message (see telemetry/init.lua's "Reminder batching" block) if `data` crosses `remind_after`; called at flush and at VimEnter, and directly by TESTS/telemetry_spec.lua to exercise the batching without waiting on real thresholds
 
 ---@class RA.Telemetry.AutoOpts
@@ -303,7 +318,7 @@
 ---@class RA.Telemetry
 ---@field new fun(opts: RA.Telemetry.Options): RA.Telemetry.Instance
 ---@field auto fun(opts: RA.Telemetry.AutoOpts): RA.Telemetry.Instance|nil
----@field code_info fun(dir: string|nil): { branch: string|nil, commit: string }|nil
+---@field code_info fun(dir: string|nil): table<string, string>|nil # `commit`, and `branch` when HEAD is on one
 ---@field set_retention_days fun(days: integer|nil)
 ---@field retention_days fun(): integer
 ---@field instances fun(): RA.Telemetry.Instance[]
@@ -378,6 +393,7 @@
 ---@field deep? boolean                                 # wrap the whole loaded subtree (default true -- a config has no façade to wrap instead)
 ---@field profile_args? boolean
 ---@field timing? boolean
+---@field errors? boolean                               # count raised errors (default true)
 ---@field persist? boolean                              # forwarded to new() (default true)
 ---@field dir? string                                   # forwarded to new() -- cache directory override
 ---@field wrap_at? RA.Telemetry.ExtraWrapAt             # when to wrap (default "VimEnter")
@@ -392,10 +408,19 @@
 ---                   `:RATelemetry full <ns>` are the only triggers.
 ---@alias RA.Telemetry.ExtraWrapAt "VimEnter"|"setup"|"manual"
 
+---A folder or a name: the text itself, or a function that returns it (nil: none).
+---@alias RA.Telemetry.TextSpec string|(fun(): string|nil)
+
+---@class RA.Telemetry.ExportOpts
+---@field exclude? string[]
+---@field dir? RA.Telemetry.TextSpec
+---@field drop? RA.Telemetry.TextSpec
+---@field drop_name? RA.Telemetry.TextSpec
+
 ---@class RA.Telemetry.LazyOpts
 ---@field plugins? table<string, RA.Telemetry.LazyPluginOpts>       # keyed by repo, e.g. "WKDSteve/markdown.nvim"
 ---@field lib_nvim? { profile_args?: boolean, timing?: boolean, persist?: boolean, dir?: string, deep?: boolean, inner?: boolean, factories?: table<string, string[]> }|false # `deep`: also lib.nvim's own modules, as namespace "lib.nvim.modules"; `inner`: tell calls from lib itself apart
----@field export? { exclude?: string[], dir?: string|fun(): string|nil, drop?: string|fun(): string|nil, drop_name?: string|fun(): string|nil }  # `drop`: see `telemetry/drop.lua`; where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
+---@field export? RA.Telemetry.ExportOpts                        # `drop`: see `telemetry/drop.lua`; where `:RATelemetry export-all` writes with no argument (a path or a function returning one, nil: none), and the namespaces it leaves out unless named with `--only=`
 ---@field extra? RA.Telemetry.ExtraTarget[]                         # non-plugin targets, chiefly the reader's own config
 ---@field at_load? boolean                                         # wrap the modules of deep targets the moment they are loaded (a searcher in `package.loaders`), default false
 ---@field retention_days? integer                                  # days of per-day timing kept on disk by every instance (default 30); longer than the measurement period
