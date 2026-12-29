@@ -305,4 +305,39 @@ return function(H)
       plain
     )
   end
+
+  -- A buffer with mixed line endings keeps the "\r" of its lines: it is no part of the path, and stays behind the
+  -- bytes, where it belongs to the line break before the delimiter.
+  do
+    local path = H.tmpfile(".txt")
+    local f = assert(io.open(path, "wb"))
+    f:write("BYTES")
+    f:close()
+    local body = body_with("hello", path):gsub("\n", "\r\n")
+    local resolved, err = multipart.resolve(body, CONTENT_TYPE, "/unrelated")
+    ok(
+      resolved and resolved:find("\r\n\r\nBYTES\r\n--" .. BOUNDARY, 1, true),
+      "resolve: a file line with a carriage return: " .. tostring(err)
+    )
+    local flags = assert(multipart.to_curl_flags(body, CONTENT_TYPE))
+    ok(not flags[2]:find("\r", 1, true), "to_curl_flags: no carriage return in the path")
+    os.remove(path)
+  end
+
+  -- On Windows a path that starts with a backslash is absolute as well: a share, a `\\?\` path, the root of the drive.
+  do
+    if require("lib.nvim.cross.platform.is_windows")() then
+      local path = H.tmpfile(".txt")
+      local f = assert(io.open(path, "wb"))
+      f:write("BYTES")
+      f:close()
+      local full = vim.fn.fnamemodify(path, ":p"):gsub("/", "\\")
+      local resolved, err =
+        multipart.resolve(body_with("hello", "\\\\?\\" .. full), CONTENT_TYPE, "C:/unrelated")
+      ok(resolved and resolved:find("BYTES", 1, true), "resolve: a UNC path: " .. tostring(err))
+      os.remove(path)
+    else
+      print("n/a  paths with a leading backslash are absolute on Windows only")
+    end
+  end
 end

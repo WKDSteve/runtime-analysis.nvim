@@ -219,6 +219,8 @@ per field, boundary-delimited. A part whose entire content is a single
 part body", resolved relative to the request buffer's own directory when
 it has one (a real, committed `.http`/`.rest` file), or the cwd otherwise
 (an ad-hoc `:RA request` scratch buffer has no file to be relative to).
+An absolute path is read as it is: `/x`, `C:\x`, and on Windows also
+`\\server\share\x`.
 `runtime-analysis.multipart.resolve` reads the file and substitutes its
 bytes in place of the `< path` line — the boundary structure itself is
 left exactly as written, only file references are ever touched.

@@ -40,6 +40,7 @@ end
 ---Split a GraphQL request body into its query and optional variables
 ---text, on the first blank line — REST Client's own rule ("you need to
 ---add a blank line between GraphQL query and variables if you need it").
+---A buffer with mixed line endings keeps the "\r" of its lines, so one alone is blank too.
 ---No blank line at all means no variables block, the whole body is query
 ---text.
 ---@internal
@@ -47,7 +48,7 @@ end
 ---@return string query
 ---@return string? variables_text
 local function split_body(body)
-  local blank_at = body:find("\n[ \t]*\n")
+  local blank_at = body:find("\n[ \t\r]*\n")
   if not blank_at then
     return vim.trim(body), nil
   end

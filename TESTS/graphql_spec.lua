@@ -150,4 +150,20 @@ return function(H)
     ok(cmd:find("-u '{{user}}:{{pw}}'", 1, true), "resolve: export still writes -u")
     ok(not cmd:find("Authorization", 1, true), "resolve: and no unencoded header")
   end
+
+  -- A buffer with mixed line endings keeps the "\r" of its lines: the blank line between query and variables was not
+  -- seen, and the variables went out as part of the query.
+  do
+    local request = assert(graphql.resolve({
+      method = "POST",
+      url = "https://x",
+      headers = { ["X-Request-Type"] = "GraphQL" },
+      body = 'query { a }\r\n\r\n{"id": 1}\r',
+    }))
+    H.same(
+      vim.json.decode(request.body),
+      { query = "query { a }", variables = { id = 1 } },
+      "resolve: a blank line with a carriage return separates the variables"
+    )
+  end
 end

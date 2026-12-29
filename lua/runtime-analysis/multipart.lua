@@ -31,6 +31,8 @@
 --- bare `\n` in practice — real multipart parsers are lenient about it —
 --- but a hypothetical strict one is not handled.
 
+local is_windows = require("lib.nvim.cross.platform.is_windows")
+
 local M = {}
 
 ---Whether `headers` name a multipart/form-data body.
@@ -117,6 +119,27 @@ local function part_identity(part)
   return disp:match('name="([^"]*)"'), disp:match('filename="([^"]*)"')
 end
 
+---The path of a `< path` line. The "\r" a buffer with mixed line endings keeps is no part of it.
+---@internal
+---@param line string
+---@return string? path
+---@return string line_end "\r" or ""
+local function file_reference(line)
+  local text, line_end = line:match("^(.-)(\r?)$")
+  return text:match("^<%s+(.+)$"), line_end
+end
+
+---Whether `path` names a file without a base directory: `/x`, `C:/x`, and on Windows also `\\server\share\x` and
+---`\x` (elsewhere a backslash is a letter of the name).
+---@internal
+---@param path string
+---@return boolean
+local function is_absolute(path)
+  return path:find("^/") ~= nil
+    or path:find("^%a:[\\/]") ~= nil
+    or (is_windows() and path:sub(1, 1) == "\\")
+end
+
 ---A part's own content, as a single string, and whether it is a `< path`
 ---file reference rather than literal text — a file reference is
 ---recognized only when it is the part's *entire* content (one line,
@@ -134,7 +157,7 @@ local function part_content(part)
     last = last - 1
   end
   if last == 1 then
-    local ref = part.content_lines[1]:match("^<%s+(.+)$")
+    local ref = file_reference(part.content_lines[1])
     if ref then
       return content, ref
     end
@@ -200,9 +223,12 @@ function M.resolve(body, content_type, base_dir)
   local out = {}
   local sole = sole_content_lines(lines, boundary)
   for i, line in ipairs(lines) do
-    local rel = sole[i] and line:match("^<%s+(.+)$")
+    local rel, line_end
+    if sole[i] then
+      rel, line_end = file_reference(line)
+    end
     if rel then
-      local path = (rel:match("^/") or rel:match("^%a:[\\/]")) and rel or (base_dir .. "/" .. rel)
+      local path = is_absolute(rel) and rel or (base_dir .. "/" .. rel)
       local f, open_err = io.open(path, "rb")
       if not f then
         return nil, ("could not read %s: %s"):format(rel, open_err or "unknown error")
@@ -216,7 +242,7 @@ function M.resolve(body, content_type, base_dir)
       if content == nil then
         return nil, ("could not read %s: file opened but could not be read"):format(rel)
       end
-      out[#out + 1] = content
+      out[#out + 1] = content .. line_end
     else
       out[#out + 1] = line
     end
