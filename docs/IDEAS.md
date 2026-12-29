@@ -11,9 +11,9 @@
 
   - [Intro](#intro)
   - [0. The map — who owns what](#0-the-map--who-owns-what)
-  - [1. runtime-analysis × docmap.nvim — beyond the join already planned](#1-runtime-analysis--documentationnvim--beyond-the-join-already-planned)
-    - [1.1 Churn × call count — **built 2026-08-20**](#11-churn--call-count--built-2026-08-20-documentationnvim-103ceb7)
-    - [1.2 Auto-coverage × telemetry — **built 2026-08-20**](#12-auto-coverage--telemetry--built-2026-08-20-documentationnvim-103ceb7)
+  - [1. runtime-analysis × docmap.nvim — beyond the join already planned](#1-runtime-analysis--docmapnvim--beyond-the-join-already-planned)
+    - [1.1 Churn × call count — **built 2026-08-20**](#11-churn--call-count--built-2026-08-20-docmapnvim-103ceb7)
+    - [1.2 Auto-coverage × telemetry — **built 2026-08-20**](#12-auto-coverage--telemetry--built-2026-08-20-docmapnvim-103ceb7)
     - [1.3 `:DocMap impact` weighted by runtime reach](#13-docmap-impact-weighted-by-runtime-reach)
     - [1.4 `:DocMap why` × call trees — the require chain vs the call chain](#14-docmap-why--call-trees--the-require-chain-vs-the-call-chain)
     - [1.5 Runtime evidence as a *check input*, not just a view](#15-runtime-evidence-as-a-check-input-not-just-a-view)
