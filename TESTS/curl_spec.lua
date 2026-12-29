@@ -343,4 +343,41 @@ curl 'https://api.example.com/users' \
     local good, req = pcall(curl.parse, [==[curl http://x --data-raw $'a\UFFFFFFFFb']==])
     ok(good and req.body == "a\\UFFFFFFFFb", "import: an impossible code point stays as written")
   end
+
+  -- "Copy as cURL (cmd)" of a browser on Windows: `^"` around every argument, `^` at the end of a line, `^` before
+  -- every other special character. The carets went into the URL, the header names and the body.
+  do
+    local pasted = [[
+curl ^"https://example.com/a?x=1^&y=50^%^25^" ^
+  -H ^"content-type: application/json^" ^
+  -H ^"sec-ch-ua: ^\^"Chromium^\^";v=^\^"130^\^"^" ^
+  --data-raw ^"^{^\^"dir^\^":^\^"C:^\^\tmp^\^",^\^"p^\^":^\^"a^^b^\^"^}^
+
+second line^"
+]]
+    for name, text in pairs({ lf = pasted, crlf = (pasted:gsub("\n", "\r\n")) }) do
+      local request = assert(curl.parse(text))
+      eq(request.url, "https://example.com/a?x=1&y=50%25", "cmd, " .. name .. ": url")
+      eq(request.method, "POST", "cmd, " .. name .. ": method")
+      H.same(request.headers, {
+        ["content-type"] = "application/json",
+        ["sec-ch-ua"] = '"Chromium";v="130"',
+      }, "cmd, " .. name .. ": headers")
+      eq(request.body, '{"dir":"C:\\tmp","p":"a^b"}\nsecond line', "cmd, " .. name .. ": body")
+    end
+
+    local request = assert(curl.parse('curl "https://x/a?b=1&c=^2" ^\n  -H "A: b^c"'))
+    eq(request.url, "https://x/a?b=1&c=^2", "cmd: a caret between plain quotes is text")
+    eq(request.headers.A, "b^c", "cmd: in a header as well")
+  end
+
+  -- A caret in a command of a POSIX shell stays what it is.
+  do
+    local request =
+      assert(curl.parse("curl https://x/^a -H 'If: ^\"b' \\\n --data-raw $'x ^\\\n ^\"y'"))
+    eq(request.url, "https://x/^a", "posix: a caret in the URL")
+    eq(request.headers.If, '^"b', "posix: a caret in single quotes")
+    request = assert(curl.parse("curl https://x -d $'it\\'s ^\"^a^\" ^\nb'"))
+    eq(request.body, 'it\'s ^"^a^" ^\nb', "posix: carets behind an escaped quote of $'...'")
+  end
 end

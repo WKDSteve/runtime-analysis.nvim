@@ -514,7 +514,8 @@ curl import/export ~
   API's own docs and every browser's "copy as cURL" already produce — via
   `runtime-analysis.curl.parse`: a genuine, if bounded, tokenizer (single-
   and double-quoted strings, an unquoted backslash escaping the next
-  character, bash line continuations joined first), not string
+  character, bash line continuations joined first; the `^"` quotes and `^`
+  line ends of a browser's "copy as cURL (cmd)" are read too), not string
   templating. Recognizes `-X`/`--request`, `-H`/`--header` (repeatable),
   `-d`/`--data`/`--data-raw`/`--data-binary` (repeatable, joined with `&`,
   curl's own behavior), `-u`/`--user` (a real base64-encoded

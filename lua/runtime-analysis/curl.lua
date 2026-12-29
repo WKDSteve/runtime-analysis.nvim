@@ -19,6 +19,9 @@
 --- no command substitution — a pasted, static curl command has no
 --- business containing either, and if one somehow does, it passes through
 --- literally rather than this module pretending to be a shell.
+---
+--- One other quoting is read: the `^"` of "copy as cURL (cmd)", what a browser offers on Windows
+--- (`is_cmd_syntax`, `drop_carets`).
 
 local base64 = require("lib.lua.strings.encoding")
 
@@ -82,6 +85,63 @@ local function ansi_escape(cmd, i)
     return string.char(tonumber(digits, 8) % 256), i + 1 + #digits
   end
   return "\\", i + 1
+end
+
+---Whether `cmd` is written for cmd.exe: a browser on Windows offers "copy as cURL (cmd)", with `^"` around every
+---argument and `^` at the end of a line. Outside of quotes neither means anything in a POSIX shell.
+---@internal
+---@param cmd string
+---@return boolean
+local function is_cmd_syntax(cmd)
+  local i, n = 1, #cmd
+  while i <= n do
+    local c = cmd:sub(i, i)
+    local ansi = c == "$" and cmd:sub(i + 1, i + 1) == "'"
+    if c == "'" then
+      i = cmd:find("'", i + 1, true) or n
+    elseif c == '"' or ansi then
+      local close = ansi and "'" or c
+      i = i + (ansi and 2 or 1)
+      while i <= n and cmd:sub(i, i) ~= close do
+        i = i + (cmd:sub(i, i) == "\\" and 2 or 1)
+      end
+    elseif c == "\\" then
+      i = i + 1
+    elseif c == "^" and (cmd:find("^\r?\n", i + 1) or cmd:find('^%s^"', i - 1)) then
+      return true
+    end
+    i = i + 1
+  end
+  return false
+end
+
+---What cmd.exe makes of its carets: `^x` is `x`, a caret at the end of a line joins the next one (whose first
+---character is literal, a line break included: that is how a body carries one). Between plain quotes a caret is
+---text. The quotes and `\"` that remain are read by `tokenize` like the ones of a POSIX shell.
+---@internal
+---@param cmd string
+---@return string
+local function drop_carets(cmd)
+  local out = {}
+  local quoted = false
+  local i, n = 1, #cmd
+  while i <= n do
+    local c = cmd:sub(i, i)
+    if c == "^" and not quoted then
+      local _, line_end = cmd:find("^\r?\n", i + 1)
+      i = (line_end or i) + 1
+      _, line_end = cmd:find("^\r?\n", i)
+      out[#out + 1] = line_end and "\n" or cmd:sub(i, i)
+      i = (line_end or i) + 1
+    else
+      if c == '"' then
+        quoted = not quoted
+      end
+      out[#out + 1] = c
+      i = i + 1
+    end
+  end
+  return table.concat(out)
 end
 
 ---@internal
@@ -298,7 +358,7 @@ end
 ---file, the body then holds the text `@file` as written, and the caller has to say so.
 ---@return string? err
 function M.parse(cmd)
-  local tokens = tokenize(join_continuations(cmd))
+  local tokens = tokenize(is_cmd_syntax(cmd) and drop_carets(cmd) or join_continuations(cmd))
 
   -- A leading `curl`/`curl.exe` token is dropped; a paste that already
   -- omits it (everything copied *after* `curl `) works identically either

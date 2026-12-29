@@ -550,7 +550,8 @@ TLS material, …) without ever mistaking one's value for the URL. Any
 real curl's own default rather than leaving a `GET` with a body for the
 reader to notice was wrong. A short flag may carry its value (`-XPOST`), and
 bash's `$'...'` strings are read. `-d @file` is not followed: the buffer gets
-the text `@file`, and a warning names the file to paste.
+the text `@file`, and a warning names the file to paste. The browser's "copy as
+cURL (cmd)" on Windows, with its `^"` quotes and `^` line ends, is read as well.
 
 ```vim
 :RA export
