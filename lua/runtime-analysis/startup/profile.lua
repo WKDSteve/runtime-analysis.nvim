@@ -357,9 +357,9 @@ function M.run(opts, on_done)
     -- never taken from the current folder.
     local started, err = pcall(start.system, executable.argv(cmd), {
       text = true,
-      -- Explicitly no stdin: a measured start must not sit waiting on a
-      -- pipe, and it has nothing to read anyway.
-      stdin = false,
+      -- `stdin` is left out on purpose, which gives the child none: a
+      -- measured start must not sit waiting on a pipe, and it has nothing
+      -- to read anyway.
       -- A config that hangs during startup is exactly the kind this gets
       -- pointed at, so a run that never exits must not take the report with
       -- it. The run is counted as failed and the rest still happen.

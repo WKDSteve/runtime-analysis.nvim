@@ -683,7 +683,7 @@ function M.setup(opts)
       local repo = type(plugin[1]) == "string" and plugin[1] or nil
       local settings = repo and opts.plugins[repo]
       local main = settings and settings.deep and lazy_loader.get_main(plugin)
-      if main then
+      if settings and main then
         hook_target(settings.namespace, main, settings, plugin.dir)
       end
     end

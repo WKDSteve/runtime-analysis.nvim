@@ -139,8 +139,10 @@ function M.start(opts)
   inst.start()
 
   wrapped_commands = {}
-  original_keymap_set = vim.keymap.set
-  installed_keymap_set = counting_keymap_set(original_keymap_set)
+  ---@type fun(mode: string|string[], lhs: string, rhs: string|function, opts?: table)
+  local real_set = vim.keymap.set
+  original_keymap_set = real_set
+  installed_keymap_set = counting_keymap_set(real_set)
   vim.keymap.set = installed_keymap_set
 
   -- Raw augroup rather than autocmd.group(): M.stop() below deletes it by id

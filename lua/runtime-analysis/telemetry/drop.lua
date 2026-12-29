@@ -112,7 +112,7 @@ end
 local SHARED_INFO = { "commit", "version" }
 
 ---@param info table|nil
----@return table|nil
+---@return table<string, string>|nil
 local function shared_info(info)
   local out = {}
   for _, field in ipairs(SHARED_INFO) do
@@ -299,7 +299,7 @@ function M.run(done)
   local target = M.target(folder)
   vim.fn.mkdir(M.state_dir, "p")
   local mark = M.state_dir .. "/" .. vim.fn.sha256(target):sub(1, 16)
-  local today = os.date("%Y-%m-%d")
+  local today = os.date("%Y-%m-%d") --[[@as string]]
 
   coroutine.wrap(function()
     local ok, outcome, _, info = pcall(with_lock, mark, function()

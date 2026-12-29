@@ -1405,7 +1405,7 @@ local function cmd_flamegraph(call)
   -- the whole reason this renderer emits SVG. Without it the file still
   -- exists and the system opener still shows it -- the graphic is the
   -- deliverable, the viewer is a convenience.
-  local ok_images, images = pcall(require, "images")
+  local ok_images, images = pcall(require, "images") ---@type boolean, table
   if ok_images and type(images.show) == "function" and images.show(path) then
     notify.info("wrote " .. path)
     return

@@ -279,13 +279,14 @@ function M.collect()
 
   section("Environments (names only)")
   local ok_env, env = pcall(require, "runtime-analysis.env")
-  local ok_names, names = false, nil
+  local names ---@type string[]?
   if ok_env then
-    ok_names, names = pcall(env.list_names)
+    local ok_names, list = pcall(env.list_names)
+    names = ok_names and list or nil
   end
   kv(
     "defined",
-    ok_names and (#names > 0 and table.concat(names, ", ") or "none") or "could not be read"
+    names and (#names > 0 and table.concat(names, ", ") or "none") or "could not be read"
   )
   if ok_env then
     kv("active", env.current() or "none")
