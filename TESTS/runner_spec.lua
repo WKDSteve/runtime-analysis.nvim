@@ -558,4 +558,91 @@ return function(H)
     eq(lines, nil, "an option as url: no answer")
     ok(err and err:find("not a URL", 1, true), "an option as url: the reader is told")
   end
+
+  -- On Windows curl gets its command line in the ANSI code page: a URL or a header with other characters went out
+  -- changed ("ü" as one byte, "日" as "?"), without a word.
+  do
+    local received = ""
+    local server = assert(uv.new_tcp())
+    assert(server:bind("127.0.0.1", 0))
+    server:listen(8, function()
+      local client = assert(uv.new_tcp())
+      server:accept(client)
+      client:read_start(function(_, chunk)
+        received = received .. (chunk or "")
+        local head, body = received:match("^(.-\r\n\r\n)(.*)$")
+        local length = head and tonumber(head:lower():match("content%-length: (%d+)")) or 0
+        if head and #body >= length and not client:is_closing() then
+          client:write(
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            function()
+              if not client:is_closing() then
+                client:close()
+              end
+            end
+          )
+        end
+      end)
+    end)
+
+    local base = ("127.0.0.1:%d"):format(server:getsockname().port)
+    local windows_runner = on_windows()
+    local request = {
+      method = "POST",
+      url = "http://jürgen:pw@" .. base .. "/ü?q=ä€日",
+      headers = { ["X-Name"] = "Müller 日", ["X-Plain"] = "abc" },
+      body = "@ü\r\n日",
+    }
+    local before = vim.deepcopy(request)
+    for _, size in ipairs({ 1, 20000 }) do -- a body in curl's config, and one too long for it
+      received = ""
+      request.body = before.body:rep(size)
+      local _, err = run_sync(request, windows_runner)
+      eq(err, nil, "non-ASCII request: no error")
+      ok(
+        received:find("^POST /%%C3%%BC%?q=%%C3%%A4%%E2%%82%%AC%%E6%%97%%A5 HTTP"),
+        "non-ASCII request: the URL is percent-encoded UTF-8: " .. received:sub(1, 80)
+      )
+      ok(received:find("\r\nX-Name: Müller 日\r\n", 1, true), "non-ASCII request: header bytes")
+      ok(received:find("\r\nX-Plain: abc\r\n", 1, true), "non-ASCII request: the plain header")
+      ok(
+        received:find("Basic " .. vim.base64.encode("jürgen:pw"), 1, true),
+        "non-ASCII request: the user of the URL"
+      )
+      eq(received:match("\r\n\r\n(.*)$"), request.body, "non-ASCII request: the body")
+    end
+    request.body = before.body
+    same(request, before, "non-ASCII request: the request itself is not changed")
+    server:close()
+
+    -- The host is left to curl, which makes it ASCII itself.
+    local given
+    local names = { "lib.nvim.net.curl", "runtime-analysis.runner" }
+    local kept = { package.loaded[names[1]], package.loaded[names[2]] }
+    package.loaded[names[1]] = {
+      is_secret_header = function()
+        return false
+      end,
+      fetch_raw = function(url)
+        given = url
+      end,
+    }
+    package.loaded[names[2]] = nil
+    local platform = "lib.nvim.cross.platform.is_windows"
+    local real_platform = package.loaded[platform]
+    package.loaded[platform] = function()
+      return true
+    end
+    local stubbed = require(names[2])
+    package.loaded[names[1]], package.loaded[names[2]] = kept[1], kept[2]
+    package.loaded[platform] = real_platform
+    for url, expected in pairs({
+      ["http://müller.test/ü#ß"] = "http://müller.test/%C3%BC#%C3%9F",
+      ["müller.test:80/ü"] = "müller.test:80/%C3%BC",
+      ["http://x.test/a%20b?c=[1]"] = "http://x.test/a%20b?c=[1]",
+    }) do
+      stubbed.run_async({ method = "GET", url = url, headers = {} }, function() end)
+      eq(given, expected, "non-ASCII URL: only what is not the host is encoded")
+    end
+  end
 end

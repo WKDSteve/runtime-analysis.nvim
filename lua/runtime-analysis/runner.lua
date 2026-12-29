@@ -195,27 +195,65 @@ local function fits_config(body)
     and not (is_windows() and body:find("\26", 1, true) ~= nil)
 end
 
+---Windows hands curl its command line in the ANSI code page: "€" becomes one byte of it and "日" a "?", so the request
+---goes to another address than the one written. Everything but the host is therefore percent-encoded, as a browser
+---does it; the host stays, curl turns it into its ASCII form itself.
+---@internal
+---@param url string
+---@return string
+local function ascii_url(url)
+  if not is_windows() or not url:find("[\128-\255]") then
+    return url
+  end
+  local function encode(text)
+    return (text:gsub("[\128-\255]", function(c)
+      return ("%%%02X"):format(c:byte())
+    end))
+  end
+  local scheme = url:match("^%a[%w+.%-]*://") or ""
+  local authority, rest = url:sub(#scheme + 1):match("^([^/?#]*)(.*)$")
+  local userinfo, host = authority:match("^(.*@)(.*)$")
+  return scheme .. encode(userinfo or "") .. (host or authority) .. encode(rest)
+end
+
+---The headers for curl's command line, and those for its config on stdin: on Windows a value that is not ASCII
+---would be changed on the command line (see `ascii_url`), the config keeps its bytes.
+---@internal
+---@param headers table<string, string>?
+---@return table<string, string> plain
+---@return table<string, string> in_config
+---@return boolean uses_config  also for a credential header, which `lib.nvim.net.curl` puts there itself
+local function split_headers(headers)
+  local plain, in_config, uses_config = {}, {}, false
+  for name, value in pairs(headers or {}) do
+    if is_windows() and value:find("[\128-\255]") then
+      in_config[name] = value
+      uses_config = true
+    else
+      plain[name] = value
+      uses_config = uses_config or curl.is_secret_header(name)
+    end
+  end
+  return plain, in_config, uses_config
+end
+
 ---How `body` reaches curl. A request body is data, never an argument: a command line ends at the first
 ---NUL byte (a binary upload was cut off), a leading "@" means "read this file" to curl (a body could make
 ---it send a local file), a long one does not start the process, and every other process on the machine can
----read it. So it goes through stdin. With a credential header stdin carries curl's config, and the body is a
----line of it (`lib.nvim.net.curl`); one the config cannot carry (`fits_config`) goes through a temporary file,
----in Neovim's own temp directory (private to the user).
+---read it. So it goes through stdin. With a header that goes there too (`split_headers`) stdin carries curl's
+---config, and the body is a line of it (`lib.nvim.net.curl`); one the config cannot carry (`fits_config`) goes
+---through a temporary file, in Neovim's own temp directory (private to the user).
 ---@internal
----@param headers table<string, string>
+---@param uses_config boolean  stdin carries curl's config
 ---@param body string?
 ---@return table opts Fields to merge into the `fetch_raw` options
 ---@return string? temp_path File to delete once curl is done
 ---@return string? err
-local function body_options(headers, body)
+local function body_options(uses_config, body)
   if not body then
     return {}
   end
-  local has_secret = false
-  for name in pairs(headers or {}) do
-    has_secret = has_secret or curl.is_secret_header(name)
-  end
-  if not has_secret or fits_config(body) then
+  if not uses_config or fits_config(body) then
     return { body = body, body_stdin = true }
   end
   local path = vim.fn.tempname()
@@ -273,13 +311,15 @@ function M.run_async(request, cb)
     return
   end
 
-  local opts, temp_path, body_err = body_options(request.headers, request.body)
+  local plain, in_config, uses_config = split_headers(request.headers)
+  local opts, temp_path, body_err = body_options(uses_config, request.body)
   if body_err then
     fail(body_err)
     return
   end
   opts.method = request.method
-  opts.headers = request.headers
+  opts.headers = plain
+  opts.secret_headers = in_config
   -- `-X HEAD` only renames the method: curl then waits for the body the answer announces and fails with
   -- "end of response with N bytes missing". `-I` is what tells it there is none.
   if request.method == "HEAD" and not request.body then
@@ -288,7 +328,7 @@ function M.run_async(request, cb)
 
   -- `fetch_raw` raises when the process cannot be started (no curl, a command line too long): that is a
   -- failed request like any other, not an error inside the caller.
-  local started, start_err = pcall(curl.fetch_raw, request.url, opts, function(ok, resp)
+  local started, start_err = pcall(curl.fetch_raw, ascii_url(request.url), opts, function(ok, resp)
     local duration_ms = elapsed_ms(start)
     vim.schedule(function()
       if temp_path then
