@@ -90,6 +90,49 @@ ever snapshots on its own.
 - **Docs:** [`lua/runtime-analysis/telemetry/README.md`](../../lua/runtime-analysis/telemetry/README.md)
   "Named snapshots" section.
 
+## Timing: the usual call, the slow ones, and which day
+
+With `timing` on, a function keeps more than its mean. `:RATelemetry` and the
+HTML dashboard show in which range the median call lies (below 1, 10, 100 ms, 1 s,
+or above) and how many calls took a second or longer; the Markdown export adds
+a row per day for every function that had such calls. After a fix you can then
+tell a mean that really moved from a few slow calls on one day.
+
+- **Module:** `telemetry/store.lua`, `telemetry/report.lua`
+- **Config:** `timing`; `retention_days` says how long the days are kept.
+- **Docs:** [`lua/runtime-analysis/telemetry/README.md`](../../lua/runtime-analysis/telemetry/README.md)
+  "Timing by day and outliers" section.
+
+## Measuring what `wrap_loaded()` cannot see
+
+Two options for a measurement over a few days, both off by default:
+
+- `at_load = true` wraps a module the moment `require` loads it, before a
+  consumer copies one of its functions into a `local`.
+- `factories` names functions that build objects. Their methods are then counted
+  per class, never per instance.
+
+- **Module:** `telemetry/loadhook.lua`, `telemetry/classes.lua`
+- **Config:** `telemetry.at_load`, `telemetry.lib_nvim.factories`, or
+  `wrap_opts.factories` of a plugin; see [configuration.md](../configuration.md).
+- **Docs:** [`lua/runtime-analysis/telemetry/README.md`](../../lua/runtime-analysis/telemetry/README.md)
+  "Wrapping at load" and "Methods of objects" sections.
+
+## A daily copy for several machines
+
+`export.drop` names a folder of your own. About a minute after the start, once a
+day, the state of this machine is written there as JSON, into a subfolder per
+machine. It carries less than `:RATelemetry export-all` (no callers, long
+numbers only as their length), and it only writes files: nothing is sent or
+committed. A folder that does not exist is not created; `:checkhealth
+runtime-analysis` says so. Off by default.
+
+- **Module:** `telemetry/drop.lua`
+- **Config:** `telemetry.export.drop`, `telemetry.export.drop_name` (the name of
+  the subfolder instead of the host name).
+- **Docs:** [`lua/runtime-analysis/telemetry/README.md`](../../lua/runtime-analysis/telemetry/README.md)
+  "A daily copy in a folder of your own" section.
+
 ## Measuring the instrumentation's own overhead
 
 `scripts/bench_overhead.lua` — a reproducible, user-runnable benchmark
