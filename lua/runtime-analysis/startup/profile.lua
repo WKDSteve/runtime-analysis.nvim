@@ -56,6 +56,8 @@
 require("runtime-analysis.startup.@types")
 
 local columns = require("runtime-analysis.ui.columns")
+local executable = require("lib.nvim.cross.executable")
+local start = require("lib.nvim.cross.executable.start")
 
 local M = {}
 
@@ -306,7 +308,7 @@ function M.run(opts, on_done)
     return
   end
 
-  if vim.fn.executable(nvim) ~= 1 then
+  if not executable.installed(nvim) then
     on_done(nil, ("not executable: %s"):format(nvim))
     return
   end
@@ -324,11 +326,13 @@ function M.run(opts, on_done)
 
   local runs, failed = {}, 0
   local first_argv = nil
+  local start_err = nil
 
   local function step(i)
     if i > total_runs then
       if #runs == 0 then
-        finish(nil, ("all %d run(s) failed"):format(total_runs))
+        local why = start_err and (": " .. start_err) or ""
+        finish(nil, ("all %d run(s) failed%s"):format(total_runs, why))
         return
       end
       local report = M.aggregate(runs, opts)
@@ -348,7 +352,10 @@ function M.run(opts, on_done)
     local cmd = { nvim }
     vim.list_extend(cmd, args)
 
-    vim.system(cmd, {
+    -- Raises when the process cannot be created (a damaged or foreign binary passes `installed`): that is a failed
+    -- run like any other, and must not leave `running` set for the rest of the session. `argv`: a bare name is
+    -- never taken from the current folder.
+    local started, err = pcall(start.system, executable.argv(cmd), {
       text = true,
       -- Explicitly no stdin: a measured start must not sit waiting on a
       -- pipe, and it has nothing to read anyway.
@@ -390,6 +397,14 @@ function M.run(opts, on_done)
         step(i + 1)
       end)
     end)
+    if not started then
+      failed = failed + 1
+      start_err = tostring(err)
+      if on_progress then
+        on_progress(i, total_runs)
+      end
+      step(i + 1)
+    end
   end
 
   step(1)

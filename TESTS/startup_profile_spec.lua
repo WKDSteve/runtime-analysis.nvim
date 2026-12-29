@@ -285,4 +285,80 @@ return function(H)
     )
     eq(profile.is_running(), false, "run: and clears the guard when it does")
   end
+
+  -- run: a binary that cannot be started is a failed run. It raised out of `run`, the callback never came, and
+  -- every later profile of the session was refused as "already running".
+  do
+    local dir = vim.fn.tempname()
+    vim.fn.mkdir(dir, "p")
+    local broken = dir .. "/nvim.exe" -- the name the process guard of the suite lets through
+    vim.fn.writefile({ "not a program" }, broken)
+    vim.fn.setfperm(broken, "rwxr-xr-x")
+    local done, rep, err_seen, steps = false, nil, nil, 0
+    local raised = not pcall(profile.run, {
+      nvim = broken,
+      runs = 2,
+      on_progress = function()
+        steps = steps + 1
+      end,
+    }, function(report, err)
+      rep, err_seen, done = report, err, true
+    end)
+    eq(raised, false, "run: a binary that cannot be started does not raise")
+    ok(
+      vim.wait(60000, function()
+        return done
+      end, 50),
+      "run: and is reported back"
+    )
+    eq(rep, nil, "run: there is no report")
+    ok(err_seen and err_seen:match("all 2 run%(s%) failed"), "run: every run counts as failed")
+    eq(steps, 2, "run: the progress goes on")
+    eq(profile.is_running(), false, "run: the guard is clear again")
+    vim.fn.delete(dir, "rf")
+  end
+
+  -- run: a bare name is the program on $PATH, never a file of the current folder
+  do
+    if require("lib.nvim.cross.platform.is_windows")() then
+      local cwd, path, flag =
+        vim.fn.getcwd(), vim.env.PATH, vim.env.NoDefaultCurrentDirectoryInExePath
+      local here, there = vim.fn.tempname(), vim.fn.tempname()
+      for _, dir in ipairs({ here, there }) do
+        vim.fn.mkdir(dir, "p")
+        vim.fn.writefile({ "" }, dir .. "/ra-planted.exe")
+      end
+      vim.fn.writefile({ "" }, here .. "/ra-only-here.exe")
+      local real_system, shell, seen, errors = vim.system, vim.o.shell, {}, {}
+      vim.system = function(cmd) -- nothing is started
+        seen[#seen + 1] = cmd[1]
+        error("not started", 0)
+      end
+      local passed, failure = pcall(function()
+        -- with either of these set otherwise, Neovim's lookup skips the current folder
+        vim.env.NoDefaultCurrentDirectoryInExePath = nil
+        vim.o.shell = "cmd.exe"
+        vim.env.PATH = there:gsub("/", "\\") .. ";" .. path
+        vim.cmd.cd(vim.fn.fnameescape(here))
+        for _, name in ipairs({ "ra-planted", "ra-only-here" }) do
+          profile.run({ nvim = name, runs = 1 }, function(_, err)
+            errors[#errors + 1] = err
+          end)
+        end
+      end)
+      vim.system, vim.o.shell = real_system, shell
+      vim.cmd.cd(vim.fn.fnameescape(cwd))
+      vim.env.PATH, vim.env.NoDefaultCurrentDirectoryInExePath = path, flag
+      assert(passed, failure)
+      eq(#seen, 1, "run: a program that is only in the current folder is not started")
+      eq(
+        vim.fs.normalize(seen[1]):lower(),
+        vim.fs.normalize(there .. "/ra-planted.exe"):lower(),
+        "run: a bare name is resolved on $PATH"
+      )
+      ok(errors[2] and errors[2]:match("not executable"), "run: and the other one is refused")
+    else
+      print("n/a  only Windows looks for a program in the current folder")
+    end
+  end
 end
