@@ -34,8 +34,17 @@ return {
       note = "recorded calls: fast 9 (< 1 ms), slow 5 (< 1 s), mid 3 (< 10 ms)",
     },
     { on = "editor", keys = ":RATelemetry open demo<CR>" },
-    { on = "editor", wait = [[#_G.opened() == 1]], timeout = 10000, note = "the page goes to the opener" },
-    { on = "editor", lua = [[return vim.uri_from_fname(vim.fs.normalize(_G.opened_last()))]], as = "link" },
+    {
+      on = "editor",
+      wait = [[#_G.opened() == 1]],
+      timeout = 10000,
+      note = "the page goes to the opener",
+    },
+    {
+      on = "editor",
+      lua = [[return vim.uri_from_fname(vim.fs.normalize(_G.opened_last()))]],
+      as = "link",
+    },
 
     { on = "page", open = "${link}" },
     {
@@ -45,10 +54,18 @@ return {
         === "calc.fast calc.slow calc.mid"]],
       note = "a row per function, the most called first",
     },
-    { on = "page", click = "th[data-sort='calls']", note = "the same column again turns the order" },
+    {
+      on = "page",
+      click = "th[data-sort='calls']",
+      note = "the same column again turns the order",
+    },
     { on = "page", expect = [[names() === "calc.mid calc.slow calc.fast"]] },
     { on = "page", click = { text = "Mean" } },
-    { on = "page", expect = [[names() === "calc.slow calc.mid calc.fast"]], note = "the slowest first" },
+    {
+      on = "page",
+      expect = [[names() === "calc.slow calc.mid calc.fast"]],
+      note = "the slowest first",
+    },
     { on = "page", click = { text = "Median" } },
     {
       on = "page",
@@ -57,11 +74,19 @@ return {
     },
 
     { on = "page", fill = "#q", value = "SLOW" },
-    { on = "page", expect = [[names() === "calc.slow"]], note = "the filter, upper and lower case alike" },
+    {
+      on = "page",
+      expect = [[names() === "calc.slow"]],
+      note = "the filter, upper and lower case alike",
+    },
     { on = "page", fill = "#q", value = "nothing like it" },
     { on = "page", wait = { text = "no rows match this filter" } },
     { on = "page", fill = "#q", value = "" },
-    { on = "page", expect = [[names() === "calc.slow calc.mid calc.fast"]], note = "all of them, in the order from before" },
+    {
+      on = "page",
+      expect = [[names() === "calc.slow calc.mid calc.fast"]],
+      note = "all of them, in the order from before",
+    },
 
     { on = "page", click = "tr.fnrow:nth-of-type(5)", note = "a click on the row of fast" },
     {
@@ -70,7 +95,11 @@ return {
         return d.length === 1 && d[0].innerText.includes("(<string:4:") && /callers/i.test(d[0].innerText) })()]],
       note = "its details are on the page: the arguments and the callers",
     },
-    { on = "page", expect = [[document.querySelector("tbody string") === null]], note = "'<string:4:...>', as a text is recorded, is no markup" },
+    {
+      on = "page",
+      expect = [[document.querySelector("tbody string") === null]],
+      note = "'<string:4:...>', as a text is recorded, is no markup",
+    },
     { on = "page", shot = "details" },
     { on = "page", click = "tr.fnrow:nth-of-type(5)" },
     {
