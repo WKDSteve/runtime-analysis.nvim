@@ -10,3 +10,6 @@ http-client.private.env.json
 
 # Agent worktrees (marksman reads only .gitignore)
 .claude/worktrees/
+
+# Screenshots of the page sheets
+TESTS/sheets/out/
