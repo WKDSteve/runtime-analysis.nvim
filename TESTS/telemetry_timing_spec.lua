@@ -250,7 +250,7 @@ return function(H)
 
     -- HTML dashboard carries the distribution
     local page = require("runtime-analysis.telemetry.renderers.html").render({ life })
-    H.ok(page:find("data-sort='median'", 1, true) ~= nil, "dashboard has a Median column")
+    H.ok(page:find("data-sort='median_rank'", 1, true) ~= nil, "dashboard has a Median column")
     H.ok(page:find("data-sort='outliers'", 1, true) ~= nil, "dashboard has an outlier column")
     H.ok(page:find('"median":"< 10 ms"', 1, true) ~= nil, "row data names the median bucket")
   end
