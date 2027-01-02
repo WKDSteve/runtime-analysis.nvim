@@ -47,6 +47,23 @@ return function(H)
     return report
   end
 
+  -- What a browser shows is checked by sheets/ra-telemetry-dashboard-page.sheet.lua; these two hold without one: the
+  -- median column sorts by its bucket (the labels "< 1 s" and "< 10 ms" would sort by letter), and the row of the
+  -- details is not hidden itself, only its cell, which a click opens.
+  do
+    local mod = { nap = function() vim.uv.sleep(2) end }
+    local t = telemetry.new({ namespace = ns("median"), persist = false })
+    t.wrap(mod, "m")
+    t.start({ time = true })
+    mod.nap()
+    local out = html.render({ t.report() })
+    t.stop()
+    local rows = vim.json.decode((out:match("window%.__RA_TELEMETRY_ROWS__ = (%[.-%]);")))
+    ok((rows[1].median_rank or 0) >= 2, "render: a row carries the rank of its median bucket")
+    ok(out:find("data-sort='median_rank'", 1, true) ~= nil, "render: the median column sorts by that rank")
+    ok(out:find('class="detailrow"[^>]*display:none') == nil, "render: a click can show the details")
+  end
+
   -- render: no error on a real, populated report; the essential content
   -- -- function key, real numbers, the embedded JSON data blob -- is all
   -- present in the output.

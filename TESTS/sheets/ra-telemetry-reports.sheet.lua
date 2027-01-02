@@ -101,6 +101,6 @@ return {
   },
   judge = { "the compare, snapshot and startup floats read well" },
   manual = {
-    "Once in the real editor: `:RATelemetry open` with report_style html opens the dashboard in the browser, and `:RATelemetry flamegraph` shows the SVG (images.nvim or the system viewer)",
+    "Once in the real editor: `:RATelemetry open` with report_style html opens the dashboard in the browser (the page itself: ra-telemetry-dashboard-page.sheet.lua), and `:RATelemetry flamegraph` shows the SVG (images.nvim or the system viewer)",
   },
 }

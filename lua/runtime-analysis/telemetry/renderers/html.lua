@@ -157,6 +157,7 @@ local function rows_for(report)
       mean_ms = e.mean_ms,
       max_ms = e.max_ms,
       median = e.median_bucket and report_mod.BUCKET_LABELS[e.median_bucket] or nil,
+      median_rank = e.median_bucket, -- what the column sorts by: the labels have no order of their own
       outliers = (e.outliers or 0) > 0 and e.outliers or nil,
       outlier_share = (e.outliers or 0) > 0 and e.outlier_share or nil,
       mean_without_outliers = e.mean_ms_without_outliers,
@@ -212,8 +213,9 @@ local JS = [[
     });
     filtered.sort(function(a, b){
       var av = a[sortKey], bv = b[sortKey];
-      if (av === undefined || av === null) av = -Infinity;
-      if (bv === undefined || bv === null) bv = -Infinity;
+      // a row without a value stands last, in either order
+      var noA = av === undefined || av === null, noB = bv === undefined || bv === null;
+      if (noA || noB) return noA - noB;
       if (typeof av === "string") return sortDir * av.localeCompare(bv);
       return sortDir * (av - bv);
     });
@@ -238,7 +240,7 @@ local JS = [[
       html.push('<td class="fp">' + escHtml(r.top_arg || '') + (r.hint ? ' <span class="bd hint">hint</span>' : '') + '</td>');
       html.push('<td class="fp">' + escHtml(r.top_caller || '') + '</td>');
       html.push('</tr>');
-      html.push('<tr class="detailrow" data-i="' + i + '" style="display:none"><td colspan="9" class="detail">' + detailHtml(r) + '</td></tr>');
+      html.push('<tr class="detailrow" data-i="' + i + '"><td colspan="9" class="detail">' + detailHtml(r) + '</td></tr>');
     });
     tbody.innerHTML = html.join("");
 
@@ -333,7 +335,7 @@ function M.render(reports)
     "<th data-sort='errors'>Errors</th>",
     "<th data-sort='mean_ms'>Mean</th>",
     "<th data-sort='max_ms'>Max</th>",
-    "<th data-sort='median'>Median</th>",
+    "<th data-sort='median_rank'>Median</th>",
     "<th data-sort='outliers'>&ge; 1 s</th>",
     "<th data-sort='top_arg'>Top argument</th>",
     "<th data-sort='top_caller'>Top caller</th>",

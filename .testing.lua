@@ -37,9 +37,13 @@ return {
       "curl",
       -- startup_profile_spec measures `nvim --clean --startuptime` of a real child editor.
       "nvim",
+      -- the page sheets (TESTS/sheets/*-page.sheet.lua) start their browser driver with node
+      "node",
       -- setup_all_spec removes its own temp directory via os.execute("rm -rf ...").
       "rm",
     },
+    -- The `shot` steps of the page sheets write their pictures there (gitignored).
+    fs = { "TESTS/sheets/out" },
   },
   -- The runner counts which commands, keymaps and autocommands the specs exercise (docs/SURFACE.md of testing.nvim);
   -- `scripts/test.sh surface` compares that with surface.baseline.json (a regression gate, not a percentage).
